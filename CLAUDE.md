@@ -1,0 +1,119 @@
+# CLAUDE.md — Bitácora de Café
+
+Reglas de producción para trabajar en este repositorio. Son **obligatorias**: si una tarea choca con una regla, detente y avisa antes de romperla.
+
+## Stack actual (verificado)
+
+- **PWA estática, JavaScript vanilla (ES2022), sin build, sin framework, sin `package.json`.**
+- Scripts clásicos (no módulos) cargados en orden desde `index.html`; todo cuelga del namespace global `window.Cafe` (alias `C`), con un IIFE por archivo.
+- Persistencia **solo en el dispositivo**: `localStorage`, clave `bitacora-cafe.v1` (`js/store.js`). No hay backend, cuentas ni base de datos.
+- Offline con `sw.js` (lista `CORE` + `VERSION`) y `manifest.webmanifest`.
+- Estilos en un solo archivo `css/styles.css` con tokens CSS (`--accent`, `--surface`, `--tab-h`, `--safe-b`…), tema claro/oscuro automático.
+- Fuentes externas: Google Fonts (único origen de terceros permitido hoy).
+- Servidor local: `python3 -m http.server 5180` (configurado en `.claude/launch.json`).
+
+| Archivo | Responsabilidad |
+|---|---|
+| `js/data.js` | Catálogo: molinos, métodos, recetas, cafés de ejemplo |
+| `js/engine.js` | Cálculo de molienda/temperatura/pasos, `C.esc` |
+| `js/store.js` | Estado, carga, `sanitize()`, export/import de respaldo |
+| `js/ui.js` | Hojas modales, toasts, confirmaciones, íconos, gráfico, `resizeImage` |
+| `js/view-*.js` | Vistas Preparar, Recetas, Bitácora, Equipo |
+| `js/cronometro.js` | Modo preparación (temporizador) y registro |
+
+Convenciones: código y textos de UI en **español**; no introducir dependencias, bundlers ni frameworks sin aprobación explícita. Si agregas un archivo que la app necesita offline, añádelo a `CORE` en `sw.js` y **sube `VERSION`** en cada publicación.
+
+---
+
+## 1. SEGURIDAD (Innegociable)
+
+### 1.1 Secretos
+- **Prohibido** poner API keys, tokens, contraseñas o secretos en cualquier archivo servido al navegador (`index.html`, `js/`, `css/`, `sw.js`, `manifest.webmanifest`, `assets/`). En un sitio estático **todo lo que está en la carpeta es público**: no existe "variable de entorno del cliente" segura.
+- Si una función futura necesita una clave (IA, pagos, suscripciones, analítica con secreto), la clave vive **solo** en un servidor/función serverless (Netlify/Cloudflare Functions, etc.) y el cliente llama a ese endpoint. Nunca la clave directa.
+- `.env*`, `*.pem` y `*.key` deben estar en `.gitignore` (ya lo están). Antes de cada commit/deploy, verifica:
+  ```sh
+  grep -nE '\.env' .gitignore
+  grep -rnEi '(api[_-]?key|secret|token|password|bearer|sk_live|sk_test|AIza[0-9A-Za-z_-]{20,})' --include='*.js' --include='*.html' --include='*.json' --include='*.webmanifest' . | grep -v node_modules
+  ```
+  Cualquier coincidencia real bloquea el cambio.
+- No subir respaldos JSON de usuarios reales, fotos personales ni archivos `.env` a Netlify Drop (se publica la carpeta completa).
+
+### 1.2 Backend, sesión y acceso (si se agrega)
+Hoy **no hay backend**. Si se introduce Supabase, Firebase, funciones serverless o cualquier API:
+- **Cada operación** de lectura/escritura valida la sesión del usuario en el servidor (JWT verificado, no solo "hay un token").
+- **Supabase**: RLS **activado en todas las tablas** sin excepción, con políticas explícitas por operación (`select`/`insert`/`update`/`delete`) basadas en `auth.uid() = user_id`. Prohibido usar la `service_role` key en el cliente. La `anon` key solo es aceptable con RLS activo.
+- **Firebase**: Security Rules que exijan `request.auth != null` y propiedad del documento; nunca reglas `allow read, write: if true`.
+- **Funciones/API propias**: autenticar y autorizar en el servidor; nunca confiar en un `userId` enviado por el cliente.
+- Suscripciones/pagos: el estado "premium" se decide **en el servidor** (webhook verificado con firma), jamás por un flag en `localStorage`.
+- Toda nueva conexión externa debe añadirse explícitamente al filtro de `sw.js` y documentarse aquí.
+
+### 1.3 Validación y sanitización de inputs
+Todo dato que entra por el usuario — **recetas, gramos, ratio, temperatura, tiempos, pasos, nombres de café, notas, valoraciones, fotos y archivos de respaldo importados** — se valida con un esquema estricto **antes** de guardarse en el estado o en `localStorage`:
+- **Números** (`dosis`, `g`, `ratio`, `temp`, `t`, `dur`, `rating`, `offsets`): `Number.isFinite`, rango cerrado y redondeo definidos. Referencia mínima: dosis 1–200 g, ratio 1–30, temperatura 50–100 °C, tiempos 0–86 400 s (cold brew), rating entero 0–5. Rechazar `NaN`, `Infinity`, negativos y strings.
+- **Textos** (nombres, notas, descripciones, texto de pasos): `trim()`, longitud máxima (nombre ≤ 80, notas ≤ 2000, texto de paso ≤ 200), sin caracteres de control.
+- **Enums / IDs** (`metodo`, `grinder`, `tueste`, `tune`, `kind` de paso): solo valores de la lista blanca en `data.js`; cualquier otro valor se descarta.
+- **Fotos**: solo `image/*`, siempre por `C.resizeImage`; el resultado debe ser un data URL `data:image/(jpeg|png|webp);base64,`.
+- **Importar respaldo** (`C.store.import`): validar **la forma completa** del objeto (tipos de cada campo, arrays, límites, tamaño de archivo ≤ 5 MB) antes de reemplazar el estado; nunca hacer `Object.assign` de datos importados sin pasar por el validador. Si falla, el estado actual queda intacto.
+- Centraliza los esquemas (p. ej. un `C.schema` en `store.js` o `js/schema.js`) y reutilízalos en editor, registro e importación; no dupliques reglas por vista.
+
+### 1.4 XSS (la UI se pinta con `innerHTML`)
+- **Todo** valor que venga del estado o del usuario y se inserte en HTML pasa por `C.esc()` — incluidos atributos (`data-*`, `value`, `title`, `alt`, `src`). Sin excepciones, aunque "parezca seguro".
+- Para texto plano, preferir `textContent`.
+- Prohibido `eval`, `new Function`, `setTimeout` con string, `document.write` y handlers inline (`onclick="..."`) construidos con datos.
+- No cargar scripts de CDNs nuevos. Si en el futuro se publica con cabeceras, añadir una CSP restrictiva (`default-src 'self'`; fuentes solo de Google Fonts; `img-src 'self' data:`).
+
+---
+
+## 2. ADAPTABILIDAD Y UI (Mobile-First)
+
+Contexto de uso: una persona con **una mano libre**, la otra sosteniendo un hervidor, de pie frente a la balanza. Diseña para eso.
+
+### 2.1 Mobile-first, 375 px → Desktop
+- Los estilos base son para móvil; los cambios para pantallas grandes van **solo** en `@media (min-width: …)` (ya existen cortes en 700 px y 960 px; reutilízalos antes de crear otros).
+- Cada vista (Preparar, Recetas, Bitácora, Equipo, modo preparación y todas las hojas modales) debe verse correcta a **375 px, 390/393 px, 430 px, 768 px y ≥1280 px**, en orientación vertical, tema claro y oscuro.
+- **Cero scroll horizontal accidental** en `body`. El scroll horizontal solo se permite en contenedores intencionales ya existentes (`.tiles`, `.chips.hscroll`, `.chart-wrap`).
+- Prohibidos anchos fijos en px que superen el viewport; usar `minmax(0, 1fr)`, `min-width: 0` en hijos flex/grid, `max-width: 100%` en imágenes, y `clamp()` para tipografía grande (patrón ya usado en `.brew-time` y `.view-head h1`).
+- Respetar las *safe areas* (`env(safe-area-inset-*)`, `--safe-b`) en barra superior, pestañas, CTA y modo preparación. Usar `dvh` en vez de `vh` para alturas de pantalla completa.
+- Nada fijo/sticky (`.tabs`, `#cta`, toasts) puede tapar contenido o controles: el `padding-bottom` de `main` debe cubrir pestañas + CTA.
+
+### 2.2 Áreas táctiles ≥ 44 × 44 px
+- **Todo** elemento interactivo — botones, pestañas, chips, segmentados, estrellas, steppers, switches, enlaces de acción, controles del temporizador, botones de borrar paso — tiene un área táctil mínima de **44 × 44 px** (`min-height`/`min-width` o padding; se permite ampliar el área con un pseudo-elemento si el visual es menor).
+- Separación mínima de 8 px entre objetivos táctiles adyacentes.
+- Los controles del modo preparación (iniciar/pausar/siguiente) deben seguir siendo grandes (`.brew-ctrl .btn` ≥ 62 px) y estar al alcance del pulgar en la mitad inferior de la pantalla.
+- **Deuda conocida a corregir** cuando se toquen esos componentes (en `css/styles.css`): `.btn.sm` (38 px), `.seg button` (38 px), `.chip` (34 px), `.link-btn` (padding 4 px), `.stars button` (≈38 px), `.step-row .in` (42 px) y la columna de borrar de `.step-row` (40 px). Un cambio nuevo **no** puede añadir más casos.
+- Inputs con `font-size` ≥ 16 px en móvil (evita el zoom automático de iOS). Usar `inputmode="decimal"`/`"numeric"` en gramos, ratio, temperatura y tiempos.
+
+### 2.3 Sin cortes ni solapamientos
+- Textos largos (nombres de café, recetas, molinos, notas) no deben salirse ni encimarse: usar `min-width: 0` + `overflow-wrap: anywhere` o `text-overflow: ellipsis` (con el texto completo accesible). Nunca `overflow: hidden` que oculte información sin alternativa.
+- Probar con textos extremos: nombre de 80 caracteres sin espacios, números de 4 dígitos (`1000 g`), tiempos `> 59:59` (cold brew; ya existe `.brew-time.long`).
+- Elementos en fila (`.row-btn`, `.step-row`, `.num`, `.brew-ctrl`) deben poder envolver o apilarse en 375 px (ver `@media (max-width: 420px)` existente).
+- Mantener foco visible (`:focus-visible`), contraste AA en ambos temas y `prefers-reduced-motion`.
+
+---
+
+## 3. VERIFICACIÓN (obligatoria antes de dar algo por terminado)
+
+El proyecto no usa TypeScript ni tiene `package.json`; el "chequeo de tipos y linter" equivale a **sintaxis + ESLint** con `eslint.config.mjs` (se ejecuta con `npx`, sin instalar nada en el proyecto). Ejecuta **todo** esto desde la raíz y confirma **0 errores y 0 warnings**:
+
+```sh
+# 1. Sintaxis de cada script
+for f in js/*.js sw.js; do node --check "$f" || exit 1; done
+
+# 2. Linter (no-undef, no-unused-vars, no-eval, eqeqeq…)
+npx --yes eslint@9 .
+
+# 3. JSON válido del manifest
+node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+
+# 4. Todo lo listado en CORE de sw.js existe
+node -e "const s=require('fs').readFileSync('sw.js','utf8');const l=[...s.matchAll(/'([^']+\.(?:html|js|css|svg|png|jpg|webmanifest))'/g)].map(m=>m[1]);const miss=l.filter(f=>!require('fs').existsSync(f));if(miss.length){console.error('Faltan:',miss);process.exit(1)}"
+
+# 5. Búsqueda de secretos (sección 1.1) — debe salir vacía
+```
+
+Además, para cualquier cambio de UI:
+- Levantar `python3 -m http.server 5180` y revisar la vista afectada a **375 px** y en desktop, en tema claro y oscuro, sin errores en la consola del navegador y sin scroll horizontal (`document.documentElement.scrollWidth <= innerWidth`).
+- Si se agregó un global nuevo del navegador, declararlo en `globals` de `eslint.config.mjs` (no desactivar `no-undef`).
+- Si cambió algún archivo servido, subir `VERSION` en `sw.js`.
+
+Si algún paso falla, **el cambio no está terminado**: arréglalo o informa el error exacto. Nunca reportar "listo" sin haber ejecutado estos comandos.

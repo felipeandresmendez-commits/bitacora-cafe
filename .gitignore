@@ -1,0 +1,20 @@
+# Secretos y variables de entorno (nunca al repo)
+.env
+.env.*
+.env*.local
+*.pem
+*.key
+
+# Dependencias y builds
+node_modules/
+dist/
+.netlify/
+.vercel/
+
+# Sistema / editor
+.DS_Store
+*.log
+
+# Herramientas locales
+.impeccable/hook.cache.json
+graphify-out/

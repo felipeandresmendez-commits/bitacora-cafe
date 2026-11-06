@@ -1,0 +1,362 @@
+/* Modo preparación: temporizador a pantalla completa, meta de balanza en vivo, avisos sonoros,
+   y registro en la bitácora. El estado se guarda con marcas de tiempo, así sobrevive si cierras la app. */
+(function () {
+  const C = window.Cafe;
+  const { esc, num } = C;
+  const S = () => C.store.get();
+
+  /* ---------- Instantánea de un resultado (para cronómetro y bitácora) ---------- */
+  C.snapshot = (r) => ({
+    recetaId: r.rec.id, nombre: r.rec.nombre, metodo: r.rec.metodo, autor: r.rec.autor || '',
+    beanId: r.bean ? r.bean.id : '', beanNombre: r.bean ? r.bean.nombre : '', color: r.bean ? r.bean.color : null,
+    grinderId: r.grinder.id, grinderNombre: r.grinder.nombre,
+    dosis: r.dosis, agua: r.agua, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
+    tune: r.tune.id, total: r.total, largo: r.largo, unit: r.rec.metodo === 'coldbrew' ? 'ml' : 'g',
+    pasos: r.pasos.map((p) => ({ kind: p.kind, t: p.t, dur: p.dur, titulo: p.titulo, detalle: p.detalle, total: p.total, prevTotal: p.prevTotal, agua: p.agua, text: p.text }))
+  });
+
+  let audio = null, wake = null, timerId = null, overlay = null;
+  let lastIdx = -2, lastTick = null;
+
+  const sleepable = () => S().active;
+  function elapsed(a) {
+    if (!a) return 0;
+    if (a.estado === 'listo') return 0;
+    if (a.estado === 'terminado') return a.final || a.snap.total;
+    const ref = a.estado === 'pausa' ? a.pausaTs : Date.now();
+    return Math.max(0, (ref - a.inicioTs - a.pausado) / 1000);
+  }
+
+  /* ---------- Sonido, vibración y pantalla encendida ---------- */
+  function beep(freq, ms) {
+    const st = S().settings;
+    if (!st.sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = freq; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.35, audio.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + ms / 1000);
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + ms / 1000 + 0.02);
+    } catch (e) {}
+  }
+  const buzz = (p) => { if (S().settings.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+  async function lockScreen() {
+    if (!S().settings.wake || !('wakeLock' in navigator)) return;
+    try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  function unlockScreen() { if (wake) { try { wake.release(); } catch (e) {} wake = null; } }
+  document.addEventListener('visibilitychange', () => {
+    const a = sleepable();
+    if (!document.hidden && overlay && a && a.estado === 'corriendo' && !a.snap.largo) lockScreen();
+  });
+
+  /* ---------- Cálculo de pantalla ---------- */
+  function currentIdx(a, e) {
+    let idx = -1;
+    a.snap.pasos.forEach((p, i) => { if (p.t <= e) idx = i; });
+    return idx;
+  }
+  function waterTarget(a, e) {
+    const pours = a.snap.pasos.filter((p) => p.kind === 'pour');
+    let v = 0, meta = pours.length ? pours[0].total : a.snap.agua;
+    for (const p of pours) {
+      if (e >= p.t) {
+        const k = p.dur ? Math.min(1, (e - p.t) / p.dur) : 1;
+        v = p.prevTotal + (p.total - p.prevTotal) * k;
+        meta = e < p.t + p.dur ? p.total : meta;
+      }
+    }
+    const next = pours.find((p) => e < p.t + p.dur);
+    meta = next ? next.total : a.snap.agua;
+    return { v, meta };
+  }
+
+  /* ---------- Render ---------- */
+  function shell(a) {
+    const s = a.snap;
+    return '<div class="brew" role="dialog" aria-modal="true" aria-label="Preparación en curso">' +
+      '<div class="brew-top"><button class="icon-btn" data-b="close" aria-label="Cerrar">' + C.icon('close') + '</button>' +
+      '<div class="t"><h2>' + esc(s.nombre) + '</h2><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(C.method(s.metodo).nombre + (s.beanNombre ? ' · ' + s.beanNombre : '')) + '</div></div>' +
+      '<button class="icon-btn" data-b="sound" aria-label="Sonido">' + C.icon(S().settings.sound ? 'sound' : 'mute') + '</button></div>' +
+      '<div class="brew-center" id="bc"></div>' +
+      '<div class="brew-ctrl" id="bctrl"></div></div>';
+  }
+
+  function paint() {
+    const a = sleepable();
+    if (!a || !overlay) return;
+    const s = a.snap;
+    const e = elapsed(a);
+    const u = s.unit;
+    const bc = C.$('#bc', overlay), ctrl = C.$('#bctrl', overlay);
+
+    /* Fin */
+    if (a.estado === 'corriendo' && e >= s.total) {
+      a.estado = 'terminado'; a.final = s.total;
+      C.store.save();
+      beep(1200, 500); buzz([200, 100, 200, 100, 400]);
+      unlockScreen();
+    }
+
+    if (a.estado === 'terminado') {
+      if (!C.$('.done-mark', bc)) {
+        bc.innerHTML = '<div class="done-mark">✓</div><div style="text-align:center"><h2 style="font-size:34px;font-weight:800">¡Listo!</h2><p class="hint" style="margin-top:6px">Tiempo total <b class="mono">' + C.duracion(a.final) + '</b>. ' +
+          (s.metodo === 'espresso' ? 'Revisa los gramos en taza.' : s.metodo === 'coldbrew' ? 'Filtra y guarda en el refrigerador.' : 'Prueba tu café mientras está tibio.') + '</p></div>' +
+          '<div class="brew-now"><span class="k">Receta usada</span><span class="big" style="font-size:20px">' + esc(C.resumenSnap(s)) + '</span></div>';
+        ctrl.innerHTML = '<button class="btn ghost" data-b="discard">Cerrar</button><button class="btn" data-b="log">Registrar en bitácora</button>';
+      }
+      return;
+    }
+
+    /* Estructura base (se crea una vez por estado) */
+    const key = a.estado === 'listo' ? 'listo' : 'activo';
+    if (bc.dataset.mode !== key) {
+      bc.dataset.mode = key;
+      const hasGauge = s.pasos.some((p) => p.kind === 'pour') && !s.largo;
+      bc.innerHTML =
+        '<div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
+        (key === 'listo' ? '<p class="hint" style="text-align:center" id="brecap"></p>' : '') +
+        '<div class="brew-now"><span class="k" id="bk">Ahora</span><span class="big" id="bnow"></span><span class="small" id="bdet"></span></div>' +
+        (hasGauge ? '<div class="gauge"><div class="gauge-top"><span class="label">' + (s.metodo === 'espresso' ? 'En taza' : 'Balanza') + '</span><b id="bg">0 ' + u + '</b><span class="label" id="bmeta"></span></div><div class="gauge-bar"><i id="bbar"></i></div></div>' : '') +
+        '<div class="brew-next" id="bnext"></div>';
+      ctrl.innerHTML = key === 'listo'
+        ? '<button class="btn ghost" data-b="discard">Cancelar</button><button class="btn" data-b="go">' + (s.largo ? 'Empezar remojo' : 'Iniciar') + '</button>'
+        : '<button class="btn ghost" data-b="reset">Reiniciar</button><button class="btn" data-b="pause" id="bpause">' + (a.estado === 'pausa' ? 'Continuar' : 'Pausar') + '</button>';
+    }
+    const pb = C.$('#bpause', overlay);
+    if (pb) pb.textContent = a.estado === 'pausa' ? 'Continuar' : 'Pausar';
+
+    C.$('#bt', overlay).textContent = s.largo ? C.hms(e) : C.mmss(e);
+    const idx = currentIdx(a, e);
+    const cur = idx >= 0 ? s.pasos[idx] : null;
+    const nxt = s.pasos[idx + 1];
+
+    if (a.estado === 'listo') {
+      const rc = C.$('#brecap', overlay);
+      if (rc) rc.textContent = C.resumenSnap(s);
+      C.$('#bk', overlay).textContent = 'Antes de empezar';
+      C.$('#bnow', overlay).textContent = 'Muele a ' + s.settingMain + ' ' + s.unidad + (s.settingExtra ? ' (' + s.settingExtra + ')' : '') + ' y deja la balanza en cero';
+      C.$('#bdet', overlay).textContent = 'Primer paso: ' + (s.pasos[0].kind === 'pour' ? s.pasos[0].titulo : s.pasos[0].text);
+      C.$('#bnext', overlay).textContent = s.largo ? 'Tiempo de remojo: ' + C.duracion(s.total) : '';
+      const bg = C.$('#bmeta', overlay);
+      if (bg) bg.textContent = 'meta ' + s.pasos.find((p) => p.kind === 'pour').total + ' ' + u;
+      return;
+    }
+
+    /* Cambios de paso: sonido y destello */
+    if (idx !== lastIdx) {
+      if (lastIdx !== -2 && a.estado === 'corriendo') {
+        beep(1050, 140); buzz([60]);
+        overlay.classList.remove('flash'); void overlay.offsetWidth; overlay.classList.add('flash');
+      }
+      lastIdx = idx;
+    }
+    /* Cuenta regresiva de 3 s antes del siguiente paso (solo en preparaciones cortas) */
+    if (!s.largo && nxt && a.estado === 'corriendo') {
+      const left = Math.ceil(nxt.t - e);
+      if (left >= 1 && left <= 3 && left !== lastTick && nxt.kind !== 'end') { lastTick = left; beep(620, 70); }
+    }
+
+    C.$('#bk', overlay).textContent = a.estado === 'pausa' ? 'En pausa' : 'Ahora';
+    if (!cur) {
+      C.$('#bnow', overlay).textContent = s.pasos[0].kind === 'pour' ? s.pasos[0].titulo : s.pasos[0].text;
+      C.$('#bdet', overlay).textContent = '';
+    } else {
+      C.$('#bnow', overlay).textContent = cur.kind === 'pour' ? cur.titulo : cur.text;
+      C.$('#bdet', overlay).textContent = cur.kind === 'pour' ? (cur.detalle || '') : '';
+    }
+    if (nxt) {
+      const dt = Math.max(0, Math.ceil(nxt.t - e));
+      C.$('#bnext', overlay).textContent = 'Siguiente en ' + (s.largo ? C.duracion(dt) : C.mmss(dt)) + ' · ' + (nxt.kind === 'pour' ? nxt.titulo : nxt.text);
+    } else C.$('#bnext', overlay).textContent = '';
+
+    const bgEl = C.$('#bg', overlay);
+    if (bgEl) {
+      const wt = waterTarget(a, e);
+      bgEl.textContent = Math.round(wt.v) + ' ' + u;
+      C.$('#bmeta', overlay).textContent = 'meta ' + wt.meta + ' ' + u;
+      C.$('#bbar', overlay).style.width = Math.min(100, (wt.v / s.agua) * 100) + '%';
+    }
+  }
+
+  function tick() {
+    paint();
+    const a = sleepable();
+    if (!a || a.estado === 'terminado' || a.estado === 'listo' || a.estado === 'pausa') { /* sigue pintando por pausa/listo cuando cambian */ }
+  }
+
+  function openOverlay() {
+    const a = sleepable();
+    if (!a) return;
+    closeOverlay(true);
+    const root = C.$('#brew-root');
+    root.innerHTML = shell(a);
+    overlay = C.$('.brew', root);
+    lastIdx = -2; lastTick = null;
+    overlay.addEventListener('click', onOverlayClick);
+    paint();
+    timerId = setInterval(tick, 200);
+    if (a.estado === 'corriendo' && !a.snap.largo) lockScreen();
+    document.body.style.overflow = 'hidden';
+  }
+  function closeOverlay(keepBody) {
+    clearInterval(timerId); timerId = null;
+    if (overlay) { overlay.remove(); overlay = null; }
+    unlockScreen();
+    if (!keepBody) document.body.style.overflow = '';
+  }
+
+  function clearActive() { S().active = null; C.store.save(); }
+
+  function onOverlayClick(e) {
+    const b = e.target.closest('[data-b]');
+    const a = sleepable();
+    if (!b || !a) return;
+    const act = b.dataset.b;
+    if (act === 'sound') {
+      const st = S().settings; st.sound = !st.sound; C.store.save();
+      b.innerHTML = C.icon(st.sound ? 'sound' : 'mute');
+    } else if (act === 'close') {
+      if (a.estado === 'listo' || a.estado === 'terminado') { clearActive(); }
+      else C.toast('La preparación sigue en curso. Vuelve desde Preparar.');
+      closeOverlay(); C.refreshActive();
+    } else if (act === 'discard') {
+      clearActive(); closeOverlay(); C.refreshActive();
+    } else if (act === 'go') {
+      a.estado = 'corriendo'; a.inicioTs = Date.now(); a.pausado = 0; a.pausaTs = null;
+      C.store.saveNow();
+      beep(880, 160); buzz([40]);
+      if (!a.snap.largo) lockScreen();
+      C.$('#bc', overlay).dataset.mode = '';
+      paint();
+    } else if (act === 'pause') {
+      if (a.estado === 'corriendo') { a.estado = 'pausa'; a.pausaTs = Date.now(); unlockScreen(); }
+      else if (a.estado === 'pausa') { a.pausado += Date.now() - a.pausaTs; a.pausaTs = null; a.estado = 'corriendo'; if (!a.snap.largo) lockScreen(); }
+      C.store.saveNow(); paint();
+    } else if (act === 'reset') {
+      C.confirm('¿Reiniciar?', 'El temporizador vuelve a cero.', 'Reiniciar', true).then((ok) => {
+        if (!ok) return;
+        a.estado = 'listo'; a.inicioTs = null; a.pausado = 0; a.pausaTs = null;
+        C.store.saveNow(); unlockScreen();
+        if (overlay) { C.$('#bc', overlay).dataset.mode = ''; lastIdx = -2; paint(); }
+      });
+    } else if (act === 'log') {
+      C.openLog(a.snap, a.final, () => { clearActive(); closeOverlay(); C.refreshActive(); C.go('bitacora'); });
+    }
+  }
+
+  C.brewMode = {
+    start(result) {
+      const st = S();
+      const begin = () => {
+        st.active = { titulo: result.rec.nombre, snap: C.snapshot(result), estado: 'listo', inicioTs: null, pausado: 0, pausaTs: null, final: null };
+        C.store.saveNow();
+        openOverlay();
+      };
+      if (st.active) {
+        C.confirm('Ya hay una preparación en curso', 'Si empiezas una nueva, se descarta la actual: "' + st.active.titulo + '".', 'Empezar nueva', true).then((ok) => { if (ok) begin(); });
+      } else begin();
+    },
+    resume() { openOverlay(); },
+    remaining() {
+      const a = sleepable();
+      if (!a || a.estado === 'listo') return null;
+      return Math.max(0, a.snap.total - elapsed(a));
+    },
+    isOpen: () => !!overlay
+  };
+
+  /* Resumen de una instantánea: "15 g · 250 g · 95 °C · 16 clics" */
+  C.resumenSnap = (s) =>
+    num(s.dosis, 1) + ' g · ' + s.agua + ' ' + s.unit + (s.temp != null ? ' · ' + s.temp + ' °C' : '') + ' · ' + s.settingMain + ' ' + s.unidad;
+
+  /* ---------- Registro en bitácora ---------- */
+  const TAGS = [
+    ['acida', 'Ácida', -1], ['amarga', 'Amarga', 1], ['aguada', 'Aguada', -1], ['fuerte', 'Muy fuerte', 1],
+    ['dulce', 'Dulce', 0], ['equilibrada', 'Equilibrada', 0], ['floral', 'Floral', 0], ['frutal', 'Frutal', 0], ['chocolate', 'Chocolate', 0], ['limpia', 'Limpia', 0]
+  ];
+  C.TAGS = TAGS;
+
+  /* snap: instantánea; tiempo: segundos reales (o null) */
+  C.openLog = (snap, tiempo, onSaved, existing) => {
+    const st = S();
+    const m = existing
+      ? { rating: existing.rating || 0, tags: (existing.tags || []).slice(), notas: existing.notas || '' }
+      : { rating: 0, tags: [], notas: '' };
+    const body = () =>
+      '<div class="stack">' +
+      '<div class="callout"><b>' + esc(snap.nombre) + '</b><br><span class="mono" style="font-size:13px">' + esc(C.resumenSnap(snap)) + (tiempo ? ' · ' + C.duracion(tiempo) : '') + '</span></div>' +
+      '<div class="field"><span class="label">¿Qué tal quedó?</span><div id="lg-stars">' + C.stars(m.rating) + '</div></div>' +
+      '<div class="field"><span class="label">Cómo sabía</span><div class="chips" id="lg-tags">' + TAGS.map(([id, n]) => '<button type="button" class="chip" data-tag="' + id + '" aria-pressed="' + m.tags.includes(id) + '">' + n + '</button>').join('') + '</div><div id="lg-tip"></div></div>' +
+      '<div class="field"><label for="lg-notas">Notas</label><textarea class="in" id="lg-notas" placeholder="Lo que cambiarías la próxima vez">' + esc(m.notas) + '</textarea></div></div>';
+    C.sheet.open({
+      title: existing ? 'Editar registro' : 'Guardar en la bitácora', body: body(),
+      foot: '<button class="btn ghost" data-sheet-close>' + (existing ? 'Cancelar' : 'Ahora no') + '</button><button class="btn" data-save>Guardar</button>',
+      onMount(s) {
+        const el = s.el;
+        const tip = () => {
+          const first = m.tags.map((t) => TAGS.find((x) => x[0] === t)).find((x) => x && x[2] !== 0);
+          const box = C.$('#lg-tip', el);
+          if (!first) { box.innerHTML = ''; return; }
+          const g = C.grinder(snap.grinderId);
+          const n = C.notch(g, snap.um);
+          const dir = first[2];
+          const txt = dir < 0 ? 'Prueba más fino' : 'Prueba más grueso';
+          box.innerHTML = '<div class="callout" style="margin-top:8px">' + txt + ': ' + num(n, 2) + ' ' + (g.unidad === 'clics' ? 'clics' : 'puntos') + ' en tu ' + esc(g.nombre) + '. <button type="button" class="link-btn" data-apply="' + dir * n + '">Aplicar a mi molino</button></div>';
+        };
+        el.addEventListener('click', (e) => {
+          const star = e.target.closest('[data-star]');
+          if (star) {
+            m.rating = Number(star.dataset.star) === m.rating ? 0 : Number(star.dataset.star);
+            C.$('#lg-stars', el).innerHTML = C.stars(m.rating);
+            return;
+          }
+          const tg = e.target.closest('[data-tag]');
+          if (tg) {
+            const id = tg.dataset.tag;
+            const i = m.tags.indexOf(id);
+            if (i >= 0) m.tags.splice(i, 1); else m.tags.push(id);
+            tg.setAttribute('aria-pressed', i < 0);
+            tip();
+            return;
+          }
+          const ap = e.target.closest('[data-apply]');
+          if (ap) {
+            const d = Number(ap.dataset.apply);
+            st.settings.offsets[snap.grinderId] = Math.round(((st.settings.offsets[snap.grinderId] || 0) + d) * 100) / 100;
+            C.store.save();
+            ap.closest('.callout').innerHTML = 'Listo: tu molino quedó ajustado (' + (st.settings.offsets[snap.grinderId] > 0 ? '+' : '') + num(st.settings.offsets[snap.grinderId], 2) + '). La próxima receta ya lo usa.';
+            return;
+          }
+          if (e.target.closest('[data-save]')) {
+            if (existing) {
+              existing.rating = m.rating; existing.tags = m.tags.slice(); existing.notas = C.$('#lg-notas', el).value.trim();
+              C.store.save(); s.close(); C.toast('Registro actualizado');
+              if (onSaved) onSaved(existing);
+              return;
+            }
+            const entry = Object.assign({}, snap, {
+              id: C.uid(), ts: new Date().toISOString(), tiempo: tiempo ? Math.round(tiempo) : null,
+              rating: m.rating, tags: m.tags.slice(), notas: C.$('#lg-notas', el).value.trim()
+            });
+            st.brews.unshift(entry);
+            C.store.save();
+            s.close();
+            C.toast('Guardado en la bitácora');
+            if (onSaved) onSaved(entry);
+          }
+        });
+      }
+    });
+  };
+
+  /* Al abrir la app: si había una preparación en curso, queda disponible para retomar */
+  C.restoreActive = () => {
+    const a = S().active;
+    if (a && a.estado === 'corriendo' && elapsed(a) >= a.snap.total) { a.estado = 'terminado'; a.final = a.snap.total; C.store.save(); }
+  };
+})();
