@@ -10,7 +10,7 @@ export default [
         require: 'readonly', module: 'writable', process: 'readonly', __dirname: 'readonly', console: 'readonly',
         setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly', URL: 'readonly',
         // Código que corre dentro del navegador vía page.evaluate (pruebas de UI)
-        window: 'readonly', document: 'readonly', location: 'readonly', localStorage: 'readonly', innerWidth: 'readonly', getComputedStyle: 'readonly'
+        window: 'readonly', document: 'readonly', location: 'readonly', localStorage: 'readonly', innerWidth: 'readonly', getComputedStyle: 'readonly', Event: 'readonly'
       }
     },
     rules: {

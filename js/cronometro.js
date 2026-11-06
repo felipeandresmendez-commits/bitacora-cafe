@@ -10,7 +10,7 @@
     recetaId: r.rec.id, nombre: r.rec.nombre, metodo: r.rec.metodo, autor: r.rec.autor || '',
     beanId: r.bean ? r.bean.id : '', beanNombre: r.bean ? r.bean.nombre : '', color: r.bean ? r.bean.color : null,
     grinderId: r.grinder.id, grinderNombre: r.grinder.nombre,
-    dosis: r.dosis, agua: r.agua, hielo: r.hielo || 0, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
+    dosis: r.dosis, agua: r.agua, hielo: r.hielo || 0, tonica: r.tonica ? r.tonica.ml : 0, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
     tune: r.tune.id, total: r.total, largo: r.largo, unit: r.rec.metodo === 'coldbrew' ? 'ml' : 'g',
     pasos: r.pasos.map((p) => ({ kind: p.kind, t: p.t, dur: p.dur, titulo: p.titulo, detalle: p.detalle, total: p.total, prevTotal: p.prevTotal, agua: p.agua, text: p.text }))
   });
@@ -44,15 +44,36 @@
     } catch (e) {}
   }
   const buzz = (p) => { if (S().settings.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+  /* Pantalla siempre encendida mientras corre el cronómetro (Wake Lock API). Si el navegador no la
+     soporta o la rechaza (batería baja, permisos), se ignora en silencio: el reloj sigue siendo exacto. */
+  let wantWake = false;
   async function lockScreen() {
-    if (!S().settings.wake || !('wakeLock' in navigator)) return;
-    try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    wantWake = true;
+    if (!S().settings.wake || !('wakeLock' in navigator) || document.hidden) return;
+    if (wake && !wake.released) return; /* ya tomado: no pedir dos veces */
+    try {
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener('release', () => { wake = null; });
+    } catch (e) { wake = null; }
   }
-  function unlockScreen() { if (wake) { try { wake.release(); } catch (e) {} wake = null; } }
-  document.addEventListener('visibilitychange', () => {
+  function unlockScreen() {
+    wantWake = false;
+    if (wake) { try { wake.release(); } catch (e) {} wake = null; }
+  }
+
+  /* El tiempo SIEMPRE se calcula con marcas de reloj reales (Date.now() menos inicio y pausas), nunca
+     sumando segundos en un setInterval. Si el iPhone se bloquea o cambias de app, el navegador congela
+     los timers; al volver repintamos de inmediato y el reloj marca el segundo exacto. El sistema suelta
+     el Wake Lock al ocultar la página, así que se vuelve a pedir al regresar. */
+  function onReturn() {
+    if (document.hidden || !overlay) return;
+    paint();
     const a = sleepable();
-    if (!document.hidden && overlay && a && a.estado === 'corriendo' && !a.snap.largo) lockScreen();
-  });
+    if (wantWake && a && a.estado === 'corriendo' && !a.snap.largo) lockScreen();
+  }
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('pageshow', onReturn);
+  window.addEventListener('focus', onReturn);
 
   /* ---------- Cálculo de pantalla ---------- */
   function currentIdx(a, e) {
@@ -285,30 +306,41 @@
   C.openLog = (snap, tiempo, onSaved, existing) => {
     const st = S();
     const m = existing
-      ? { rating: existing.rating || 0, tags: (existing.tags || []).slice(), notas: existing.notas || '' }
-      : { rating: 0, tags: [], notas: '' };
+      ? { rating: existing.rating || 0, tags: (existing.tags || []).slice(), notas: existing.notas || '', diag: existing.diagnostico || '' }
+      : { rating: 0, tags: [], notas: '', diag: '' };
+    const diagHtml = () => '<div class="diag" role="group" aria-label="Diagnóstico de la taza">' + C.DIAGS.map((d) =>
+      '<button type="button" class="diag-btn" data-diag="' + esc(d.id) + '" aria-pressed="' + (m.diag === d.id) + '"><b>' + esc(d.nombre) + '</b><small>' + esc(d.sub) + '</small></button>').join('') + '</div>';
     const body = () =>
       '<div class="stack">' +
       '<div class="callout"><b>' + esc(snap.nombre) + '</b><br><span class="mono" style="font-size:13px">' + esc(C.resumenSnap(snap)) + (tiempo ? ' · ' + C.duracion(tiempo) : '') + '</span></div>' +
+      '<div class="field"><span class="label">¿Cómo salió hoy?</span>' + diagHtml() + '<div id="lg-tip"></div></div>' +
       '<div class="field"><span class="label">¿Qué tal quedó?</span><div id="lg-stars">' + C.stars(m.rating) + '</div></div>' +
-      '<div class="field"><span class="label">Cómo sabía</span><div class="chips" id="lg-tags">' + TAGS.map(([id, n]) => '<button type="button" class="chip" data-tag="' + id + '" aria-pressed="' + m.tags.includes(id) + '">' + n + '</button>').join('') + '</div><div id="lg-tip"></div></div>' +
+      '<div class="field"><span class="label">Cómo sabía</span><div class="chips" id="lg-tags">' + TAGS.map(([id, n]) => '<button type="button" class="chip" data-tag="' + esc(id) + '" aria-pressed="' + m.tags.includes(id) + '">' + esc(n) + '</button>').join('') + '</div></div>' +
       '<div class="field"><label for="lg-notas">Notas</label><textarea class="in" id="lg-notas" maxlength="2000" placeholder="Lo que cambiarías la próxima vez">' + esc(m.notas) + '</textarea></div></div>';
     C.sheet.open({
       title: existing ? 'Editar registro' : 'Guardar en la bitácora', body: body(),
       foot: '<button class="btn ghost" data-sheet-close>' + (existing ? 'Cancelar' : 'Ahora no') + '</button><button class="btn" data-save>Guardar</button>',
       onMount(s) {
         const el = s.el;
+        /* Brújula: consejo accionable para la próxima taza con este café y método */
         const tip = () => {
-          const first = m.tags.map((t) => TAGS.find((x) => x[0] === t)).find((x) => x && x[2] !== 0);
           const box = C.$('#lg-tip', el);
-          if (!first) { box.innerHTML = ''; return; }
+          if (!m.diag) { box.innerHTML = ''; return; }
           const g = C.grinder(snap.grinderId);
-          const n = C.notch(g, snap.um);
-          const dir = first[2];
-          const txt = dir < 0 ? 'Prueba más fino' : 'Prueba más grueso';
-          box.innerHTML = '<div class="callout" style="margin-top:8px">' + txt + ': ' + num(n, 2) + ' ' + (C.unitBase(g) === 'clics' ? 'clics' : 'puntos') + ' en tu ' + esc(g.nombre) + '. <button type="button" class="link-btn" data-apply="' + dir * n + '">Aplicar a mi molino</button></div>';
+          const dir = C.diagDir(m.diag);
+          const n = C.notch(g, snap.um || 550);
+          box.innerHTML = '<div class="callout" style="margin-top:8px">' + esc(C.consejoPara(m.diag, snap)) +
+            (dir ? ' <button type="button" class="link-btn" data-apply="' + esc(dir * n) + '">Aplicar ' + esc(num(n, 2) + ' ' + C.unitWord(g, n)) + ' a mi ' + esc(g.nombre) + '</button>' : '') + '</div>';
         };
+        tip();
         el.addEventListener('click', (e) => {
+          const dg = e.target.closest('[data-diag]');
+          if (dg) {
+            m.diag = m.diag === dg.dataset.diag ? '' : dg.dataset.diag;
+            C.$$('[data-diag]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.diag === m.diag));
+            tip();
+            return;
+          }
           const star = e.target.closest('[data-star]');
           if (star) {
             m.rating = Number(star.dataset.star) === m.rating ? 0 : Number(star.dataset.star);
@@ -321,7 +353,6 @@
             const i = m.tags.indexOf(id);
             if (i >= 0) m.tags.splice(i, 1); else m.tags.push(id);
             tg.setAttribute('aria-pressed', i < 0);
-            tip();
             return;
           }
           const ap = e.target.closest('[data-apply]');
@@ -334,11 +365,12 @@
           }
           if (e.target.closest('[data-save]')) {
             const notas = C.$('#lg-notas', el).value.trim();
+            const diagFields = m.diag ? { diagnostico: m.diag, consejo: C.consejoPara(m.diag, snap) } : { diagnostico: undefined, consejo: '' };
             let entry;
             try {
               entry = C.schema.brew(existing
-                ? Object.assign({}, existing, { rating: m.rating, tags: m.tags.slice(), notas })
-                : Object.assign({}, snap, { id: C.uid(), ts: new Date().toISOString(), tiempo: tiempo ? Math.round(tiempo) : null, rating: m.rating, tags: m.tags.slice(), notas }));
+                ? Object.assign({}, existing, { rating: m.rating, tags: m.tags.slice(), notas }, diagFields)
+                : Object.assign({}, snap, { id: C.uid(), ts: new Date().toISOString(), tiempo: tiempo ? Math.round(tiempo) : null, rating: m.rating, tags: m.tags.slice(), notas }, diagFields));
             } catch (err) {
               if (!(err instanceof C.schema.Invalid)) throw err;
               C.toast('No se pudo guardar: ' + err.message);
@@ -346,14 +378,18 @@
             }
             if (existing) {
               existing.rating = entry.rating; existing.tags = entry.tags; existing.notas = entry.notas;
+              existing.diagnostico = entry.diagnostico;
+              existing.consejo = entry.consejo;
               C.store.save(); s.close(); C.toast('Registro actualizado');
               if (onSaved) onSaved(existing);
               return;
             }
             st.brews.unshift(entry);
+            /* Inventario: descuenta la dosis usada de la bolsa (nunca por debajo de 0 g) */
+            const inv = C.store.descontar(entry.beanId, entry.dosis);
             C.store.save();
             s.close();
-            C.toast('Guardado en la bitácora');
+            C.toast(inv ? 'Guardado · ' + C.inventarioTxt(inv) : 'Guardado en la bitácora');
             if (onSaved) onSaved(entry);
           }
         });

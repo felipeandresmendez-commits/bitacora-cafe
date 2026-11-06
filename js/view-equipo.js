@@ -11,6 +11,14 @@
     const m = orig
       ? Object.assign({}, orig)
       : { nombre: '', tostador: '', detalle: '', notas: '', tueste: 'medio', fechaTueste: '', color: Math.floor(Math.random() * C.ACCENTS.length), foto: '', fermentado: false };
+    m.proceso = C.procesoDe(m).id;
+    if (typeof m.pesoInicial !== 'number') m.pesoInicial = null;
+    if (typeof m.pesoRestante !== 'number') m.pesoRestante = null;
+    const gTxt = (v) => (typeof v === 'number' ? esc(v) : '');
+    const freshHtml = () => {
+      const fr = C.frescura(m);
+      return fr ? C.frescuraBadge(m) + '<span class="hint">' + esc(fr.consejo) + '</span>' : '<span class="hint">Opcional. Con la fecha la app calcula la frescura y ajusta bloom, molienda y temperatura.</span>';
+    };
     const sw = () => (C.isDark() ? C.ACCENTS_DARK : C.ACCENTS).map((c, i) => '<button type="button" class="swatch" style="--c:' + c + '" data-color="' + i + '" aria-pressed="' + (m.color === i) + '" aria-label="Color ' + (i + 1) + '"></button>').join('');
     const body = () =>
       '<div class="stack">' +
@@ -20,8 +28,12 @@
       '<div class="field"><label for="b-detalle">Origen / finca</label><input class="in" id="b-detalle" value="' + esc(m.detalle) + '" maxlength="70"></div></div>' +
       '<div class="field"><label for="b-notas">Notas de cata</label><input class="in" id="b-notas" value="' + esc(m.notas) + '" placeholder="Ej.: Lavanda · Limón" maxlength="90"></div>' +
       '<div class="field"><span class="label">Tueste</span><div class="seg" id="b-tueste">' + Object.keys(C.ROASTS).map((k) => '<button type="button" data-tueste="' + k + '" aria-pressed="' + (m.tueste === k) + '">' + C.ROASTS[k].nombre + '</button>').join('') + '</div></div>' +
-      '<div class="field"><label for="b-fecha">Fecha de tueste</label><input class="in" id="b-fecha" type="date" value="' + esc(m.fechaTueste) + '" max="' + new Date().toISOString().slice(0, 10) + '"><span class="hint">Opcional. Con la fecha la app ajusta la molienda si el café está muy fresco o viejo.</span></div>' +
-      '<label class="switch" style="border:0;padding:0"><span>Café fermentado<small>Wine yeast, anaeróbico, carbónico</small></span><input type="checkbox" id="b-ferm" ' + (m.fermentado ? 'checked' : '') + '></label>' +
+      '<div class="field"><label for="b-fecha">Fecha de tueste</label><input class="in" id="b-fecha" type="date" value="' + esc(m.fechaTueste) + '" max="' + new Date().toISOString().slice(0, 10) + '"><div class="fresh-row" id="b-fresh">' + freshHtml() + '</div></div>' +
+      '<div class="field"><span class="label">Proceso</span><div class="seg wrap" id="b-proceso">' + C.PROCESOS.map((x) => '<button type="button" data-proceso="' + esc(x.id) + '" aria-pressed="' + (m.proceso === x.id) + '">' + esc(x.nombre) + '</button>').join('') + '</div>' +
+      '<span class="hint">Natural, honey y anaeróbico se extraen con más facilidad: la app baja el agua 2 a 4 °C respecto a un lavado.</span></div>' +
+      '<div class="grid2"><div class="field"><label for="b-peso-ini">Bolsa (g)</label><input class="in mono" id="b-peso-ini" type="number" inputmode="decimal" min="0" max="10000" value="' + gTxt(m.pesoInicial) + '" placeholder="250"></div>' +
+      '<div class="field"><label for="b-peso-rest">Quedan (g)</label><input class="in mono" id="b-peso-rest" type="number" inputmode="decimal" min="0" max="10000" value="' + gTxt(m.pesoRestante) + '" placeholder="Igual a la bolsa"></div></div>' +
+      '<span class="hint">Opcional. Cada preparación que guardes en la bitácora descuenta su dosis.</span>' +
       '<div class="field"><span class="label">Color</span><div class="swatches" id="b-sw">' + sw() + '</div></div>' +
       '<div class="field"><span class="label">Foto</span><div class="photo-pick" id="b-photo">' + photoHtml() + '</div></div>' +
       (orig ? '<button class="btn danger" type="button" data-del>Eliminar este café</button>' : '') +
@@ -36,7 +48,11 @@
         el.addEventListener('input', (e) => {
           const map = { 'b-nombre': 'nombre', 'b-tostador': 'tostador', 'b-detalle': 'detalle', 'b-notas': 'notas', 'b-fecha': 'fechaTueste' };
           if (map[e.target.id]) m[map[e.target.id]] = e.target.value;
-          if (e.target.id === 'b-ferm') m.fermentado = e.target.checked;
+          if (e.target.id === 'b-fecha') C.$('#b-fresh', el).innerHTML = freshHtml();
+          if (e.target.id === 'b-peso-ini' || e.target.id === 'b-peso-rest') {
+            const v = parseFloat(String(e.target.value).replace(',', '.'));
+            m[e.target.id === 'b-peso-ini' ? 'pesoInicial' : 'pesoRestante'] = isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
+          }
         });
         el.addEventListener('change', async (e) => {
           if (e.target.id === 'b-file' && e.target.files[0]) {
@@ -46,6 +62,8 @@
         el.addEventListener('click', (e) => {
           const c = e.target.closest('[data-color]');
           if (c) { m.color = Number(c.dataset.color); C.$$('#b-sw .swatch', el).forEach((x) => x.setAttribute('aria-pressed', x === c)); return; }
+          const pr = e.target.closest('[data-proceso]');
+          if (pr) { m.proceso = pr.dataset.proceso; C.$$('#b-proceso button', el).forEach((x) => x.setAttribute('aria-pressed', x === pr)); return; }
           const t = e.target.closest('[data-tueste]');
           if (t) { m.tueste = t.dataset.tueste; C.$$('#b-tueste button', el).forEach((x) => x.setAttribute('aria-pressed', x === t)); return; }
           if (e.target.closest('[data-nofoto]')) { m.foto = ''; C.$('#b-photo', el).innerHTML = photoHtml(); return; }
@@ -61,6 +79,9 @@
           if (e.target.closest('[data-save]')) {
             if (!m.nombre.trim()) { C.$('#be-errs', el).innerHTML = '<div class="callout warn">Ponle un nombre al café.</div>'; return; }
             let clean;
+            /* Bolsa nueva sin "quedan": empieza llena. Proceso anaeróbico = antiguo "fermentado". */
+            if (m.pesoInicial != null && m.pesoRestante == null) m.pesoRestante = m.pesoInicial;
+            m.fermentado = m.proceso === 'anaerobico';
             try { clean = C.schema.bean(Object.assign({}, m, { id: orig ? orig.id : C.uid() })); }
             catch (err) {
               if (!(err instanceof C.schema.Invalid)) throw err;
@@ -142,7 +163,11 @@
       '<section><div class="sec-head"><h3>Mis cafés</h3><button class="btn sm soft" data-act="bean-new">+ Agregar</button></div><div class="cards-grid stack-s">' +
       (st.beans.length ? st.beans.map((b) => {
         const d = C.roastAgeDays(b);
-        return '<button class="row-btn" data-act="bean" data-id="' + esc(b.id) + '">' + C.beanThumb(b) + '<div class="r-body"><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc([b.tostador, C.ROASTS[b.tueste] ? 'tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', d != null ? 'hace ' + d + ' d' : ''].filter(Boolean).join(' · ')) + '</span></div><span class="dot" style="--c:' + C.beanColor(b) + '"></span><span class="chev" aria-hidden="true">›</span></button>';
+        const inv = C.inventario(b, 15);
+        const proc = C.procesoDe(b);
+        return '<button class="row-btn" data-act="bean" data-id="' + esc(b.id) + '">' + C.beanThumb(b) + '<div class="r-body"><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc([b.tostador, C.ROASTS[b.tueste] ? 'tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', proc.id !== 'lavado' ? proc.nombre.toLowerCase() : ''].filter(Boolean).join(' · ')) + '</span>' +
+          (d != null || inv ? '<span class="r-s bean-meta">' + C.frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</span>' : '') +
+          '</div><span class="dot" style="--c:' + esc(C.beanColor(b)) + '"></span><span class="chev" aria-hidden="true">›</span></button>';
       }).join('') : '<div class="empty" style="grid-column:1/-1"><p>Aún no tienes cafés guardados. Agrégalos para que la app ajuste temperatura y molienda al tueste y a la frescura.</p></div>') +
       '</div></section>' +
 

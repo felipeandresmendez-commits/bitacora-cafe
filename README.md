@@ -5,10 +5,11 @@ App web para preparar café: eliges **método**, **receta**, **molino** y **caf�
 ## Qué incluye
 
 - **10 métodos**: V60, Kalita Wave, Chemex, AeroPress, prensa francesa, Clever, Hario Switch, moka, espresso y cold brew.
-- **25 recetas populares** (Hoffmann, Kasuya 4:6 y "receta del diablo" para Switch, Hedrick 1-2-1, AeroPress de 10 min de Gagné, V60 japonés helado, etc.) con su fuente, más tus propias recetas (editor de pasos incluido).
-- **18 molinos** (Timemore C2/C3/C3S, S3 y S5 Pro; Comandante C40 MK4 y con Red Clix; 1Zpresso JX-Pro, K-Ultra y ZP6 Special; Kingrinder K6; Hario; Fellow Ode Gen 2 y Opus; Baratza Encore ESP y Encore clásico; Wilfa; Niche; Breville y genérico). Cada receta se traduce a la unidad real de *tu* molino (clics, dial con décimas, vuelta.número.clic de 1Zpresso) y muestra el rango para ese método. En **Equipo** ves la guía de tu molino para cada método, de extra fino (ibrik) a prensa y cold brew.
+- **Biblioteca oficial de 33 recetas** (protegidas: se duplican, no se borran), cada una con su fuente, perfil en taza e "ideal para": Hoffmann, Kasuya 4:6 e híbrido Devil/God, Hedrick 1-2-1, Switch 50/50 de The Coffee Chronicler, AeroPress de Gagné y de Tim Wendelboe (filtro y "faux espresso"), cafés helados (V60 japonés, Switch helado), cold brew clásico y con hot bloom, y bebidas con tónica (cold brew tonic, espresso y AeroPress tonic con cítricos), más tus propias recetas (editor de pasos incluido).
+- **22 molinos** (Timemore C2/C3/C3S, S3 y S5 Pro; Comandante C40 MK4 y con Red Clix; 1Zpresso JX-Pro, K-Ultra y ZP6 Special; Kingrinder K6; Hario Mini Mill/Skerton; Fellow Ode Gen 2 y Opus; Baratza Encore ESP y Encore clásico; Niche Zero; Turin DF64 Gen 2; Eureka Mignon Specialità y Zero; Option-O Lagom Mini; Wilfa; Breville y genérico). Cada receta se traduce a la unidad real de *tu* molino (clics, dial con décimas, vuelta.número.clic de 1Zpresso) y muestra el rango para ese método. En **Equipo** ves la guía de tu molino para cada método, de extra fino (ibrik) a prensa y cold brew.
 - **Calibración**: "Equipo → Mi ajuste" corrige todas las moliendas según lo que a ti te funciona.
-- **Mis cafés**: tueste y fecha de tueste ajustan temperatura y molienda automáticamente.
+- **Cerebro barista** (Mis cafés): semáforo de frescura por fecha de tueste (muy fresco 0–5 días → bloom más largo; óptimo 6–30; +31 → molienda más fina y +1 °C), ajuste por proceso (honey −2 °C, natural −3 °C, anaeróbico −4 °C respecto a un lavado) e inventario en gramos que se descuenta solo al registrar cada taza.
+- **Brújula del café**: al registrar marcas "¿Cómo salió hoy?" (equilibrado, ácido/aguado, amargo/seco, muy débil, muy intenso) y la app guarda un consejo concreto en los clics de tu molino para la próxima taza con ese café y método.
 - **Modo preparación**: temporizador a pantalla completa, meta de balanza en vivo, avisos sonoros, pantalla encendida.
 - **Bitácora**: valoración, sabor y notas; "Repetir" recarga la misma preparación; sugiere ajustes del molino.
 - **Respaldo**: exporta/importa tus datos en un archivo JSON.
@@ -35,7 +36,7 @@ js/data.js            molinos, métodos, recetas, cafés de ejemplo  ← aquí a
 js/engine.js          cálculo de molienda, temperatura y pasos
 js/schema.js          validación estricta de todo lo que se guarda
 js/store.js           guardado en localStorage (y migración de datos)
-tests/                pruebas: node tests/schema.test.js · node tests/catalog.test.js · ui-375 (Chrome)
+tests/                pruebas: schema · catalog · brain (node tests/*.test.js) · ui-375 (Chrome)
 js/ui.js              hojas modales, avisos, gráfico
 js/view-*.js          pantallas: Preparar, Recetas, Bitácora, Equipo
 js/cronometro.js      modo preparación y registro

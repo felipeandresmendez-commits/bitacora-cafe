@@ -28,6 +28,8 @@ Convenciones: código y textos de UI en **español**; no introducir dependencias
 - **Nunca borrar ni renombrar el `id` de un molino, método o receta**: los usan los datos guardados (molino elegido, calibración, bitácora) y el esquema los valida contra la lista.
 - Molinos nuevos: definir `rangos` por categoría (`C.GRIND_CATS`) en la **unidad real** que cuenta el barista; la curva (`puntos`) se deriva sola. Indicar `confianza: 'baja'` si no hay tabla del fabricante o guías coincidentes, y decirlo en la `nota`.
 - Cambiar la tabla de un molino existente altera lo que significa "Mi ajuste": sube `DATA_V` en `js/store.js` y agrega su valor anterior a 550 µm en la migración, para conservar el ajuste real del usuario.
+- Las recetas de `C.RECIPES` son la biblioteca oficial (`builtIn: true`): nunca se editan ni borran desde la app, solo se duplican. Cada una lleva `perfil` e `ideal` (mapa `NOTAS` en `data.js`).
+- Cronómetro: el tiempo se calcula SIEMPRE con marcas de reloj (`Date.now()` − inicio − pausas); nunca sumar segundos en un intervalo. Al volver de segundo plano se repinta y se vuelve a pedir el Wake Lock.
 - Recetas nuevas: fuente verificable (`https://`) o marcarla como técnica genérica sin atribuirla a una persona; pasos con el formato del motor (`pour/swirl/stir/wait/press/end`, `to` acumulado de 0 a 1, terminar en `end` = `fin`). `tests/catalog.test.js` lo verifica.
 
 ---
@@ -120,7 +122,7 @@ node -e "const s=require('fs').readFileSync('sw.js','utf8');const l=[...s.matchA
 # 5. Búsqueda de secretos (sección 1.1) — debe salir vacía
 
 # 6. Pruebas de esquema y catálogo (receta × molino × perfil × tueste)
-node tests/schema.test.js && node tests/catalog.test.js
+node tests/schema.test.js && node tests/catalog.test.js && node tests/brain.test.js
 
 # 7. Si tocaste UI: prueba a 375 px en Chrome headless (servidor en :5180)
 #    npm i --prefix /tmp/cafe-test puppeteer-core@23   (una vez, fuera del proyecto)

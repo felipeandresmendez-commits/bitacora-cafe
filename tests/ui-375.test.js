@@ -11,7 +11,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* Auditoría dentro de la página (se ejecuta en el navegador) */
 function auditPage(label) {
   const out = { label, hscroll: document.documentElement.scrollWidth > innerWidth, small: [], clipped: [] };
-  const tap = '.btn, .btn.sm, .seg button, .chip, .stars button, .step-row .in, .icon-btn, .fav, .link-btn, .swatch, .opt, .row-btn, .tab, .tile';
+  const tap = '.btn, .btn.sm, .seg button, .chip, .stars button, .step-row .in, .icon-btn, .fav, .link-btn, .swatch, .opt, .row-btn, .tab, .tile, .diag-btn';
   document.querySelectorAll(tap).forEach((el) => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -21,7 +21,7 @@ function auditPage(label) {
     if (w < 43.5 || h < 43.5) out.small.push((el.className || el.tagName) + ' ' + Math.round(w) + 'x' + Math.round(h) + ' "' + el.textContent.trim().slice(0, 20) + '"');
   });
   /* Texto cortado: la caja real del texto (Range) se sale del elemento a lo ancho, o el elemento se sale de la pantalla */
-  const textSel = '.brew-time, .brew-now .big, .brew-next, button, .btn, .chip, .tab, .tile, .badge, .opt-name, .opt-sub, .r-v, .r-s, .num .v, .num .r, .ajustes span, h1, h2, .cta-sum span, .rmeta span';
+  const textSel = '.brew-time, .brew-now .big, .brew-next, button, .btn, .chip, .tab, .tile, .badge, .opt-name, .opt-sub, .r-v, .r-s, .num .v, .num .r, .ajustes span, h1, h2, .cta-sum span, .rmeta span, .fresh, .diag-btn b, .diag-btn small, .perfil';
   document.querySelectorAll(textSel).forEach((el) => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -91,6 +91,77 @@ function auditPage(label) {
   await page.screenshot({ path: '/tmp/cafe-test/helado.png' });
   const hielo = await page.evaluate(() => document.querySelector('#ficha-wrap').textContent.includes('Hielo en la jarra'));
 
+  /* ---------- Cerebro barista en la interfaz real ---------- */
+  const checks = [];
+  const check = (label, cond) => checks.push([label, !!cond]);
+  const hoy = (d) => { const x = new Date(Date.now() - d * 86400000); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  await page.evaluate((fecha) => {
+    const st = window.Cafe.store.get();
+    st.beans.unshift({ id: 'xprueba', nombre: 'Etiopía Guji Natural de prueba con nombre largo', tostador: 'Tostador', tueste: 'claro', proceso: 'natural', fechaTueste: fecha, color: 1, foto: '', pesoInicial: 250, pesoRestante: 40 });
+    st.settings.grinder = 'c3s'; st.session.metodo = 'v60'; st.session.receta = 'v60-hoffmann-ultimate'; st.session.bean = 'xprueba'; st.session.dosis = null;
+    window.Cafe.store.saveNow();
+  }, hoy(2));
+  await go('equipo'); await go('preparar');
+  await audit('preparar · café fresco natural');
+  const prepTxt = await page.evaluate(() => document.querySelector('#view').textContent);
+  check('semáforo "Muy fresco" en la fila del café', prepTxt.includes('Muy fresco'));
+  check('inventario en la fila del café (40 g ≈ 2 tazas)', prepTxt.includes('Quedan 40 g · ≈ 2 tazas'));
+  check('proceso natural baja la temperatura (100 + 1 claro − 3 natural = 98 °C)', await page.evaluate(() => window.Cafe.currentResult().temp === 98));
+  await page.screenshot({ path: '/tmp/cafe-test/cerebro-prep.png' });
+
+  /* Registro con Brújula: diagnóstico + descuento de inventario */
+  await page.evaluate(() => window.Cafe.openLog(window.Cafe.snapshot(window.Cafe.currentResult()), 200, () => {}));
+  await wait(450);
+  await page.click('[data-diag="sub"]'); await wait(150);
+  await audit('registro con brújula');
+  await page.screenshot({ path: '/tmp/cafe-test/brujula.png' });
+  check('consejo de la brújula visible', await page.evaluate(() => document.querySelector('#lg-tip').textContent.includes('más fino')));
+  await page.click('.sheet [data-save]'); await wait(500);
+  const after = await page.evaluate(() => ({ g: window.Cafe.store.get().beans.find((b) => b.id === 'xprueba').pesoRestante, toast: document.querySelector('#toast').textContent, b: window.Cafe.store.get().brews[0] }));
+  check('descuenta 15 g: quedan 25 g', after.g === 25);
+  check('aviso muestra gramos y tazas', after.toast.includes('Quedan 25 g'));
+  check('registro guarda diagnóstico y consejo', after.b.diagnostico === 'sub' && after.b.consejo.includes('más fino'));
+  await go('equipo'); await go('preparar');
+  check('Preparar muestra la Brújula para este café y método', await page.evaluate(() => !!document.querySelector('.brujula') && document.querySelector('.brujula').textContent.includes('ácido / aguado')));
+
+  /* Editor de café: proceso en 2 filas, pesos y semáforo en vivo */
+  await page.evaluate(() => window.Cafe.editBean('xprueba', () => {}));
+  await wait(450);
+  await audit('editor de café (proceso + inventario)');
+  await page.screenshot({ path: '/tmp/cafe-test/editor-cafe.png' });
+  await closeSheets(); await wait(300);
+
+  /* Biblioteca oficial: protegida, se duplica */
+  await go('recetas');
+  await page.evaluate(() => { const b = [...document.querySelectorAll('[data-act="open"]')].find((x) => x.dataset.id === 'cold-tonic'); b.click(); });
+  await wait(450);
+  const det = await page.evaluate(() => ({ t: document.querySelector('.sheet').textContent, del: !!document.querySelector('.sheet [data-delete-recipe]'), dup: !!document.querySelector('.sheet [data-d="copy"]') }));
+  check('detalle oficial: perfil, ideal para y protección', det.t.includes('En taza') && det.t.includes('Ideal para') && det.t.includes('biblioteca oficial'));
+  check('oficial: sin borrar, con duplicar', !det.del && det.dup);
+  await audit('detalle receta oficial');
+  await closeSheets(); await wait(300);
+
+  /* Tónica en la ficha */
+  await page.evaluate(() => { const st = window.Cafe.store.get(); st.session.metodo = 'espresso'; st.session.receta = 'espresso-tonic'; st.session.bean = ''; st.session.dosis = null; window.Cafe.store.saveNow(); });
+  await go('equipo'); await go('preparar');
+  await audit('espresso tonic');
+  check('ficha muestra la tónica por vaso', await page.evaluate(() => document.querySelector('#ficha-wrap').textContent.includes('Tónica por vaso')));
+
+  /* Cronómetro: al volver de segundo plano marca el segundo exacto */
+  await page.evaluate(() => { const st = window.Cafe.store.get(); st.session.metodo = 'v60'; st.session.receta = 'v60-hoffmann-ultimate'; window.Cafe.store.saveNow(); });
+  await go('equipo'); await go('preparar');
+  await page.click('[data-act="start"]'); await wait(400);
+  await page.click('[data-b="go"]'); await wait(300);
+  const bt = await page.evaluate(() => {
+    const a = window.Cafe.store.get().active;
+    a.inicioTs = Date.now() - 100000; /* simula 100 s con el teléfono bloqueado */
+    document.dispatchEvent(new Event('visibilitychange'));
+    return document.querySelector('#bt').textContent; /* leído en el mismo tick: lo pintó onReturn, no el intervalo */
+  });
+  check('al volver al frente el reloj marca 1:40 de inmediato', bt === '1:40');
+  await audit('temporizador tras volver');
+  await page.evaluate(() => { window.Cafe.store.get().active = null; document.querySelector('#brew-root').innerHTML = ''; document.body.style.overflow = ''; });
+
   /* Resto de pantallas */
   for (const tab of ['recetas', 'bitacora']) { await go(tab); await audit(tab); }
   await go('preparar');
@@ -110,6 +181,8 @@ function auditPage(label) {
   });
   console.log('\nRango mostrado en la ficha por molino (receta Ultimate V60):');
   fichaChecks.forEach((l) => console.log('  ' + l));
+  console.log('\nFuncionalidad:');
+  checks.forEach(([l, okk]) => { if (!okk) fails++; console.log('  ' + (okk ? 'ok   ' : 'FAIL ') + l); });
   console.log('hielo visible en la ficha:', hielo, '| desktop 1280 scroll-x:', desk, '| errores consola:', errors.length ? errors : 'ninguno');
   if (!hielo || desk || errors.length) fails++;
   await browser.close();

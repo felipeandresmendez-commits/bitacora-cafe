@@ -118,6 +118,9 @@
   const TAG_IDS = () => (C.TAGS || []).map((t) => t[0]);
   const STEP_KINDS = ['pour', 'swirl', 'stir', 'wait', 'press', 'end'];
   const BUILTIN_IDS = () => C.RECIPES.map((r) => r.id);
+  const PROCESO_IDS = () => C.PROCESOS.map((x) => x.id);
+  const DIAG_IDS = () => C.DIAGS.map((x) => x.id);
+  const gramos = nullable(num(0, 10000));
 
   /* ---------- Esquemas del dominio ---------- */
   const settings = obj({
@@ -146,7 +149,14 @@
     fechaTueste: opt(ymd, ''),
     color: opt(num(0, C.ACCENTS.length - 1, true), 0),
     foto: opt(photo, ''),
-    fermentado: opt(bool, false)
+    fermentado: opt(bool, false),
+    proceso: opt(oneOf(PROCESO_IDS)),
+    pesoInicial: opt(gramos, null),
+    pesoRestante: opt(gramos, null)
+  }, (b) => {
+    /* Inventario coherente: nunca quedan más gramos que los de la bolsa */
+    if (typeof b.pesoInicial === 'number' && typeof b.pesoRestante === 'number' && b.pesoRestante > b.pesoInicial) b.pesoRestante = b.pesoInicial;
+    return b;
   });
 
   const recipeStep = obj({
@@ -179,7 +189,10 @@
     long: opt(bool, false),
     steps: arr(recipeStep, 60, { min: 1 }),
     tips: opt(arr(str(500), 30), () => []),
-    fuente: opt(nullable(obj({ txt: str(160, 1), url: opt(httpsUrl) })), null)
+    fuente: opt(nullable(obj({ txt: str(160, 1), url: opt(httpsUrl) })), null),
+    perfil: opt(str(300), ''),
+    ideal: opt(str(300), ''),
+    tonica: opt(nullable(obj({ base: opt(nullable(num(1, 1000)), null), factor: num(0.5, 8) })), null)
   }, (r, p) => {
     if (BUILTIN_IDS().includes(r.id)) fail(p + '.id', 'coincide con una receta incluida');
     r.custom = true; r.popular = false;
@@ -211,6 +224,7 @@
     dosis: num(0.5, 500),
     agua: num(0, 20000),
     hielo: opt(num(0, 20000), 0),
+    tonica: opt(num(0, 20000), 0),
     temp: nullable(num(0, 100)),
     um: opt(num(0, 5000)),
     settingMain: str(20, 1),
@@ -230,7 +244,9 @@
     tiempo: opt(nullable(num(0, T_MAX)), null),
     rating: opt(num(0, 5, true), 0),
     tags: opt(arr(oneOf(TAG_IDS), 20, { uniqueBy: (t) => t }), () => []),
-    notas: opt(str(2000), '')
+    notas: opt(str(2000), ''),
+    diagnostico: opt(oneOf(DIAG_IDS)),
+    consejo: opt(str(300), '')
   }));
 
   const active = obj({

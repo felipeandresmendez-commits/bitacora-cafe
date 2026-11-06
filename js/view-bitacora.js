@@ -18,7 +18,7 @@
   function card(b) {
     const tags = (b.tags || []).map((t) => { const x = C.TAGS.find((y) => y[0] === t); return x ? '<span>' + x[1] + '</span>' : ''; }).join('');
     return '<button class="opt" data-act="open" data-id="' + esc(b.id) + '">' +
-      '<div class="opt-top"><span class="opt-name">' + esc(b.nombre) + '</span><span class="badge">' + esc(C.method(b.metodo).tag) + '</span>' + (b.rating ? '<span style="margin-left:auto">' + C.stars(b.rating, true) + '</span>' : '') + '</div>' +
+      '<div class="opt-top"><span class="opt-name">' + esc(b.nombre) + '</span><span class="badge">' + esc(C.method(b.metodo).tag) + '</span>' + (b.diagnostico ? '<span class="badge">' + esc((C.byId(C.DIAGS, b.diagnostico) || {}).nombre || '') + '</span>' : '') + (b.rating ? '<span style="margin-left:auto">' + C.stars(b.rating, true) + '</span>' : '') + '</div>' +
       '<div class="opt-sub">' + esc(C.fechaCorta(b.ts)) + (b.beanNombre ? ' · ' + esc(b.beanNombre) : '') + '</div>' +
       '<div class="mono hint" style="margin-top:4px">' + esc(C.resumenSnap(b)) + '</div>' +
       (tags ? '<div class="rmeta" style="margin-top:8px">' + tags + '</div>' : '') +
@@ -59,6 +59,7 @@
       '<div class="num"><span class="v" style="font-size:18px">' + esc(C.tune(b.tune).corto) + '</span><span class="k">Perfil</span></div></div>' +
       (b.beanNombre ? '<p><b>Café:</b> ' + esc(b.beanNombre) + '</p>' : '') +
       (tags ? '<div class="chips">' + tags + '</div>' : '') +
+      (b.diagnostico ? '<div class="callout brujula"><b>Brújula:</b> salió ' + esc((C.byId(C.DIAGS, b.diagnostico) || {}).nombre || '').toLowerCase() + '. ' + esc(b.consejo || '') + '</div>' : '') +
       (b.notas ? '<div class="panel">' + esc(b.notas).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
     C.sheet.open({
       title: b.nombre, full: true, body,

@@ -4,7 +4,7 @@
   const KEY = 'bitacora-cafe.v1';
   const OLD_KEY = 'bitacora-v60'; // de la versión anterior (artefacto), solo para migrar preferencias
 
-  const DATA_V = 2;
+  const DATA_V = 3;
   const defaults = () => ({
     v: DATA_V,
     settings: { grinder: 'c3s', offsets: {}, theme: 'auto', sound: true, vibrate: true, wake: true },
@@ -27,17 +27,20 @@
     return out;
   }
 
-  /* v1 → v2: cambiaron las tablas de algunos molinos. "Mi ajuste" guarda un desvío sobre la tabla,
-     así que se recalcula para conservar el ajuste REAL que el usuario calibró a molienda media (550 µm).
-     base = valor de la tabla v1 a 550 µm; escala convierte unidades (S5 Pro: clics → décimas del dial). */
-  const V1_BASE = { c3s: [16, 1], s5: [68, 0.1], comandante: [24, 1], jxpro: [60, 1], k6: [75, 1], ode: [4, 1] };
+  /* Cuando cambia la tabla de un molino, "Mi ajuste" (un desvío sobre la tabla) se recalcula para
+     conservar el ajuste REAL que el usuario calibró a molienda media (550 µm).
+     [base, escala]: valor de la tabla anterior a 550 µm; escala convierte unidades (S5 Pro: clics → décimas).
+     v1 → v2: Timemore, Comandante, JX-Pro, K6 y Ode. v2 → v3: Niche Zero (pasa a la guía oficial). */
+  const BASE_V1 = { c3s: [16, 1], s5: [68, 0.1], comandante: [24, 1], jxpro: [60, 1], k6: [75, 1], ode: [4, 1] };
+  const BASE_V2 = { niche: [27, 1] };
   function migrate(st, fromV) {
-    if (fromV >= 2) return;
+    if (fromV >= DATA_V) return;
+    const table = Object.assign({}, fromV < 3 ? BASE_V2 : {}, fromV < 2 ? BASE_V1 : {});
     const off = st.settings.offsets;
-    Object.keys(V1_BASE).forEach((id) => {
+    Object.keys(table).forEach((id) => {
       if (typeof off[id] !== 'number') return;
       const g = C.grinder(id);
-      const [base, escala] = V1_BASE[id];
+      const [base, escala] = table[id];
       const real = (base + off[id]) * escala;
       const nuevo = Math.round((real - C.settingFor(g, 550, 0).value) / g.paso) * g.paso;
       if (Math.abs(nuevo) < 1e-6) delete off[id]; else off[id] = Math.round(nuevo * 1000) / 1000;
@@ -103,6 +106,13 @@
     get: () => state,
     load, save, saveNow, sanitize,
     reset() { state = defaults(); sanitize(); saveNow(); },
+    /* Descuenta gramos de la bolsa de un café (sin bajar de 0). Devuelve el inventario o null si no lleva control. */
+    descontar(beanId, gramos) {
+      const b = beanId ? state.beans.find((x) => x.id === beanId) : null;
+      if (!b || typeof b.pesoRestante !== 'number' || !(gramos > 0)) return null;
+      b.pesoRestante = Math.max(0, Math.round((b.pesoRestante - gramos) * 10) / 10);
+      return C.inventario(b, gramos);
+    },
     export() {
       return JSON.stringify({ app: 'bitacora-cafe', exportado: new Date().toISOString(), datos: state }, null, 2);
     },

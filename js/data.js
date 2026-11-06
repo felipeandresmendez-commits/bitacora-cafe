@@ -95,7 +95,7 @@
       nota: 'Clics totales desde cero: 60 clics por vuelta, unas 16 micras por clic (90 clics = 1 vuelta + 30).'
     },
     {
-      id: 'hario', nombre: 'Hario Skerton Pro / Mini Mill', marca: 'Hario', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      id: 'hario', nombre: 'Hario Mini Mill / Skerton Pro', marca: 'Hario', tipo: 'manual', unidad: 'clics', fmt: 'int',
       min: 0, max: 20, paso: 1, minUm: 300, confianza: 'baja',
       puntos: [[250, 1], [350, 2], [450, 4], [550, 6], [700, 8], [850, 11], [1000, 14]],
       nota: 'Aprieta la tuerca hasta que tope y afloja el número de clics indicado. No es ideal para espresso.'
@@ -132,9 +132,33 @@
     },
     {
       id: 'niche', nombre: 'Niche Zero', marca: 'Niche', tipo: 'electrico', unidad: 'dial', fmt: 'int',
-      min: 0, max: 50, paso: 1, minUm: 150, confianza: 'media',
-      puntos: [[250, 12], [350, 17], [450, 22], [550, 27], [700, 33], [850, 39], [1000, 46]],
-      nota: 'Dial 0 a 50. Va de espresso a prensa francesa.'
+      min: 0, max: 60, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [1, 5], espresso: [5, 20], aeropress: [20, 32], pourover: [35, 45], filtro: [40, 48], prensa: [45, 55] },
+      nota: 'Dial 0 a 50 marcado (más allá de 50 es zona sin números, útil para cold brew). Rangos de la guía oficial de Niche: espresso 5–20, V60 35–45, prensa 45 o más.'
+    },
+    {
+      id: 'df64', nombre: 'Turin DF64 Gen 2', marca: 'Turin', tipo: 'electrico', unidad: 'dial', fmt: 'int',
+      min: 0, max: 90, paso: 1, minUm: 200, confianza: 'baja',
+      rangos: { turco: null, espresso: [4, 20], aeropress: [19, 40], pourover: [30, 53], filtro: [50, 70], prensa: [60, 90] },
+      nota: 'Dial sin pasos de 0 a 90. El cero cambia de una unidad a otra: búscalo con las muelas rozando y calibra con "Mi ajuste".'
+    },
+    {
+      id: 'mignon-specialita', nombre: 'Eureka Mignon Specialità', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
+      min: 0, max: 30, paso: 0.5, minUm: 100, confianza: 'baja',
+      rangos: { turco: [0, 1.5], espresso: [1.5, 3.5], aeropress: null, pourover: null, filtro: null, prensa: null },
+      nota: 'Ajuste micrométrico sin pasos: cuenta las marcas que giras desde el cero (muelas rozando). Pensado para espresso; para filtro hay que abrir una o dos vueltas completas y no hay tabla fiable de marcas.'
+    },
+    {
+      id: 'mignon-zero', nombre: 'Eureka Mignon Zero', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
+      min: 0, max: 30, paso: 0.5, minUm: 100, confianza: 'baja',
+      rangos: { turco: [0, 1.5], espresso: [1.5, 3.5], aeropress: null, pourover: null, filtro: null, prensa: null },
+      nota: 'Ajuste sin pasos, optimizado para espresso de dosis única. Cuenta marcas desde el cero; para pasar a filtro el fabricante indica una o dos vueltas completas más grueso.'
+    },
+    {
+      id: 'lagom-mini', nombre: 'Option-O Lagom Mini', marca: 'Option-O', tipo: 'electrico', unidad: 'marcas', fmt: 'int',
+      min: 0, max: 140, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [6, 18], espresso: [18, 38], aeropress: [36, 60], pourover: [45, 70], filtro: [65, 90], prensa: [90, 130] },
+      nota: 'Ajuste sin pasos: cuenta los puntos del dial desde el cero (muelas rozando). Tabla para las muelas Moonshine de serie; usa los adhesivos para marcar tus ajustes.'
     },
     {
       id: 'breville', nombre: 'Breville Smart Grinder Pro', marca: 'Breville', tipo: 'electrico', unidad: 'posición', fmt: 'int',
@@ -225,6 +249,23 @@
     oscuro: { nombre: 'Oscuro', temp: -3, grind: 0.05, nota: 'Tueste oscuro: agua 3 °C más fría y molienda algo más gruesa para evitar el amargor.' }
   };
 
+  /* Proceso del café: cuánto bajar el agua respecto a un lavado (se extraen con más facilidad) */
+  C.PROCESOS = [
+    { id: 'lavado', nombre: 'Lavado', temp: 0, nota: '' },
+    { id: 'honey', nombre: 'Honey', temp: -2, nota: 'Proceso honey: agua 2 °C más fría que para un lavado, para no sobre-extraer.' },
+    { id: 'natural', nombre: 'Natural', temp: -3, nota: 'Proceso natural: agua 3 °C más fría que para un lavado, para no sobre-extraer.' },
+    { id: 'anaerobico', nombre: 'Anaeróbico', temp: -4, nota: 'Anaeróbico o fermentado: agua 4 °C más fría que para un lavado. Si sale alcohólico, muele un poco más grueso.' }
+  ];
+
+  /* Brújula del café: diagnóstico sensorial de la taza y hacia dónde corregir */
+  C.DIAGS = [
+    { id: 'equilibrado', nombre: 'Equilibrado / Dulce', sub: 'Así está bien' },
+    { id: 'sub', nombre: 'Ácido / Aguado', sub: 'Sub-extraído' },
+    { id: 'sobre', nombre: 'Amargo / Seco', sub: 'Sobre-extraído' },
+    { id: 'debil', nombre: 'Muy débil', sub: 'Le falta cuerpo' },
+    { id: 'intenso', nombre: 'Muy intenso', sub: 'Pesado o saturado' }
+  ];
+
   C.ACCENTS = ['#6B4FBB', '#A85F00', '#C93A52', '#17786A', '#5E7A14', '#8E2A5B', '#2F6FA8', '#7A5A3A'];
   C.ACCENTS_DARK = ['#AE98EE', '#E9A64B', '#F27C8F', '#5CC7B3', '#B5D457', '#E07AAE', '#7FB6E6', '#C9A47E'];
 
@@ -246,6 +287,11 @@
     hedrick: { txt: 'Lance Hedrick · técnica 1-2-1 (recopilada por LAMOSE)', url: 'https://www.lamose.com/blogs/recipes/lance-hedricks-pour-over-masterclass-v60-technique' },
     kasuyaSwitch: { txt: 'Tetsu Kasuya · "Devil\'s Recipe" para Hario Switch (vía Outpost Coffee)', url: 'https://outpostcoffee.com/blogs/brew-at-home/tetsu-kasuyas-hario-switch-recipe-for-perfect-coffee' },
     gagne: { txt: 'Jonathan Gagné · Reaching fuller flavor profiles with the AeroPress (Coffee ad Astra)', url: 'https://coffeeadastra.com/2021/09/07/reaching-fuller-flavor-profiles-with-the-aeropress/' },
+    chronSwitch: { txt: 'The Coffee Chronicler · Hario Switch (50 % abierto, 50 % cerrado)', url: 'https://coffeechronicler.com/hario-switch/' },
+    wendelboe: { txt: 'Tim Wendelboe · AeroPress brewing guide', url: 'https://timwendelboe.no/brewing-guides/aeropress/' },
+    hotBloom: { txt: 'Seattle Coffee Gear · Hot-blooming cold brew', url: 'https://www.seattlecoffeegear.com/blogs/scg-blog/hot-blooming-cold-brew' },
+    coldTonic: { txt: 'Proporción habitual de cold brew tonic (1 de concentrado por 2,5 de tónica)', url: 'https://www.gimmesomeoven.com/cold-brew-tonic/' },
+    espTonic: { txt: 'Proporción habitual de espresso tonic (1 de espresso por 3 de tónica)', url: 'https://blog.pactcoffee.com/blog/espresso-tonic' },
     starbucks: { txt: 'Instructivo de la jarra Starbucks', url: '' }
   };
 
@@ -470,6 +516,47 @@
       tips: ['Gagné usa una tapa Fellow Prismo para que gotee menos; con la tapa normal también funciona.', 'Pon un poco más de agua de la indicada: algo gotea durante la inmersión.'],
       fuente: SRC.gagne
     },
+    {
+      id: 'aeropress-wendelboe', metodo: 'aeropress', nombre: 'AeroPress para tueste claro', autor: 'Tim Wendelboe', tipo: 'Receta publicada', popular: true,
+      desc: 'La receta de la cafetería de Tim Wendelboe en Oslo: agua hirviendo, 1 minuto de reposo y dos tandas de remezón.',
+      dosis: 14, ratio: 200 / 14, temp: 100, grind: 450, fin: 120,
+      steps: [
+        pour(0, 1, 10, 'Agua hirviendo sobre el café (filtro de papel enjuagado)'),
+        stir(10, 'Remueve 3 veces'),
+        wait(20, 'Pon el émbolo encima para que no gotee y deja reposar'),
+        stir(80, 'Saca el émbolo y remueve 3 veces de adelante hacia atrás'),
+        press(90, 30, 'Presiona con el peso del cuerpo, sin forzar'),
+        end(120, 'Taza limpia, estilo café de filtro')
+      ],
+      tips: ['Pensada para cafés de tueste claro: no bajes la temperatura.', 'Si queda ácida, muele un poco más fino.'],
+      fuente: SRC.wendelboe
+    },
+    {
+      id: 'aeropress-faux-espresso', metodo: 'aeropress', nombre: 'AeroPress "faux espresso"', autor: 'Tim Wendelboe', tipo: 'Receta publicada', popular: true,
+      desc: 'Concentrado corto e intenso tipo moka: mucho café, poca agua hirviendo y prensado inmediato.',
+      dosis: 20, ratio: 6, temp: 100, grind: 350, fin: 50,
+      steps: [
+        pour(0, 1, 10, 'Agua hirviendo sobre el café (filtro enjuagado)'),
+        stir(10, 'Tres remezones enérgicos'),
+        press(20, 30, 'Presiona con el peso del cuerpo'),
+        end(50, 'Concentrado listo: solo, con leche o sobre tónica')
+      ],
+      tips: ['Wendelboe indica 100 a 150 g de agua; con 120 g queda un concentrado equilibrado.', 'No es espresso real (no hay 9 bares), pero funciona muy bien con leche.'],
+      fuente: SRC.wendelboe
+    },
+    {
+      id: 'aeropress-tonic', metodo: 'aeropress', nombre: 'AeroPress tonic con cítricos', autor: 'Técnica de café con tónica', tipo: 'Bebida fría', popular: false,
+      desc: 'El concentrado "faux espresso" servido sobre tónica fría, hielo y un twist de naranja o limón.',
+      dosis: 20, ratio: 6, temp: 100, grind: 350, fin: 50, tonica: { base: null, factor: 2.5 },
+      steps: [
+        pour(0, 1, 10, 'Agua hirviendo sobre el café'),
+        stir(10, 'Tres remezones enérgicos'),
+        press(20, 30, 'Presiona sobre una jarrita, no sobre la tónica'),
+        end(50, 'Vierte el concentrado lento sobre la tónica con hielo y agrega el cítrico')
+      ],
+      tips: ['Tónica bien fría y vaso lleno de hielo: así no pierde el gas.', 'Cafés frutales o florales (naturales, etíopes) combinan mejor con la tónica.'],
+      fuente: SRC.espTonic
+    },
     /* ===== Prensa francesa ===== */
     {
       id: 'french-hoffmann', metodo: 'french', nombre: 'Ultimate French Press', autor: 'James Hoffmann', tipo: 'Receta publicada', popular: true,
@@ -518,7 +605,7 @@
 
     /* ===== Hario Switch ===== */
     {
-      id: 'switch-kasuya-devil', metodo: 'switch', nombre: 'Receta del diablo', autor: 'Tetsu Kasuya', tipo: 'Receta publicada', popular: true,
+      id: 'switch-kasuya-devil', metodo: 'switch', nombre: 'Híbrido Devil / God', autor: 'Tetsu Kasuya', tipo: 'Receta publicada', popular: true,
       desc: 'Dos vertidos calientes con la válvula abierta e inmersión a 70 °C con la válvula cerrada.',
       dosis: 20, ratio: 14, temp: 93, grind: 500, fin: 180,
       steps: [
@@ -532,6 +619,33 @@
       tips: ['Los dos primeros vertidos van a 90 a 95 °C; la inmersión, a 70 °C.', 'Muele un poco más fino que para un V60 normal y ajusta para terminar cerca de 3:00.'],
       fuente: SRC.kasuyaSwitch
     },
+    {
+      id: 'switch-chronicler-5050', metodo: 'switch', nombre: 'Switch 50/50', autor: 'The Coffee Chronicler', tipo: 'Receta publicada', popular: true,
+      desc: 'Mitad del agua como pour-over con la válvula abierta y mitad en inmersión con la válvula cerrada.',
+      dosis: 20, ratio: 16, temp: 95, grind: 550, fin: 180,
+      steps: [
+        pour(0, 0.5, 15, 'Switch ABIERTO: vierte la mitad del agua'),
+        pour(45, 1, 15, 'CIERRA el Switch y vierte la otra mitad'),
+        wait(120, 'ABRE el Switch y deja drenar'),
+        end(180, 'Termina entre 2:45 y 3:15')
+      ],
+      tips: ['Versión dulce: cierra el Switch a los 0:25 en vez de 0:45; baja la acidez y sube el dulzor.', 'Con molino básico usa 1:15; con uno más parejo, 1:16 o 1:17.', 'La fuente no indica temperatura: partimos en 95 °C.'],
+      fuente: SRC.chronSwitch
+    },
+    {
+      id: 'switch-helado', metodo: 'switch', nombre: 'Switch helado', autor: 'Adaptación helada', tipo: 'Técnica', popular: false,
+      desc: 'El Switch 50/50 preparado sobre hielo: 60 % de agua caliente y 40 % de hielo en la jarra.',
+      dosis: 20, ratio: 15, hielo: 0.4, temp: 96, grind: 500, fin: 150,
+      steps: [
+        pour(0, 0.5, 15, 'Switch ABIERTO: vierte la mitad del agua caliente'),
+        pour(45, 1, 15, 'CIERRA el Switch y vierte el resto del agua caliente'),
+        wait(105, 'ABRE el Switch: drena directo sobre el hielo'),
+        end(150, 'Revuelve hasta que se derrita casi todo el hielo')
+      ],
+      tips: ['El hielo es parte del agua de la receta: por eso el café caliente sale concentrado.', 'Muele un poco más fino que en caliente: hay menos agua para extraer.'],
+      fuente: { txt: 'Técnica japonesa de café helado aplicada al Switch 50/50 de The Coffee Chronicler', url: '' }
+    },
+
     /* ===== Moka ===== */
     {
       id: 'moka-base', metodo: 'moka', nombre: 'Moka con agua caliente', autor: 'Receta base', tipo: 'Receta clásica', popular: true,
@@ -542,7 +656,7 @@
         wait(15, 'Cierra con cuidado (usa un paño) y ponla a fuego medio-bajo con la tapa abierta', 0),
         wait(120, 'Cuando empiece a salir café, baja el fuego al mínimo', 0),
         wait(180, 'Cuando el chorro se aclare y suene el gorgoteo, retira del fuego', 0),
-        end(210, 'Enfría la base con un paño húmedo y sirve')
+        end(210, 'Corte en frío: pasa la base bajo el chorro de agua fría para detener la extracción y sirve')
       ],
       tips: ['Cada moka es distinta: llena el filtro con café hasta el borde, sin apretar, y el agua hasta debajo de la válvula.', 'Los tiempos son aproximados; guíate por el sonido y el color del chorro.'],
       fuente: { txt: 'Receta base común, adaptada', url: '' }
@@ -560,6 +674,18 @@
       ],
       tips: ['Más rápido de 22 s: muele más fino. Más lento de 35 s: muele más grueso.', 'Reparte y nivela bien el café antes de compactar.'],
       fuente: { txt: 'Parámetros de partida usados por la mayoría de baristas', url: '' }
+    },
+    {
+      id: 'espresso-tonic', metodo: 'espresso', nombre: 'Espresso tonic con cítricos', autor: 'Técnica de café con tónica', tipo: 'Bebida fría', popular: true,
+      desc: 'Un doble 1:2 vertido lento sobre tres partes de tónica fría, hielo y cáscara de limón o naranja.',
+      dosis: 18, ratio: 2, temp: 93, grind: 250, fin: 28, tonica: { base: null, factor: 3 },
+      steps: [
+        wait(0, 'Prepara el vaso con hielo y la tónica fría. Pon la taza del espresso sobre la balanza', 5),
+        pour(5, 1, 23, 'Extrae el espresso'),
+        end(28, 'Vierte el espresso lento sobre la tónica y termina con la cáscara del cítrico')
+      ],
+      tips: ['Las proporciones habituales van de 1:2 a 1:4 de espresso por tónica; 1:3 es el punto de partida.', 'Pasa la cáscara del cítrico por el borde del vaso antes de servir.'],
+      fuente: SRC.espTonic
     },
     {
       id: 'espresso-ristretto', metodo: 'espresso', nombre: 'Ristretto 1:1,5', autor: 'Receta base', tipo: 'Receta clásica', popular: false,
@@ -588,9 +714,9 @@
 
     /* ===== Cold brew ===== */
     {
-      id: 'cold-listo', metodo: 'coldbrew', nombre: 'Cold brew listo para servir', autor: 'Receta base', tipo: 'Receta clásica', popular: true,
-      desc: 'Relación 1:12,5, 16 horas en el refrigerador. Se sirve directo con hielo.',
-      dosis: 75, ratio: 12.5, temp: null, grind: 1000, fin: 16 * 3600, long: true,
+      id: 'cold-listo', metodo: 'coldbrew', nombre: 'Cold brew clásico', autor: 'Receta base', tipo: 'Receta clásica', popular: true,
+      desc: 'Relación 1:13, 16 horas en el refrigerador. Se sirve directo con hielo.',
+      dosis: 75, ratio: 13, temp: null, grind: 1000, fin: 16 * 3600, long: true,
       steps: [
         pour(0, 0.2, 60, 'Pre-humedece: vierte un poco de agua fría sobre el café'),
         pour(90, 1, 60, 'Completa con el resto del agua fría'),
@@ -599,6 +725,34 @@
       ],
       tips: ['Si sale ácido o aguado, muele más fino o agrega 2 horas; si sale amargo, más grueso o menos tiempo.', 'Pásalo por un filtro de papel si quedó turbio.', 'Vanilla sweet cream: mezcla 3 partes de crema, 2 de leche y 1 de jarabe de vainilla, sin montar, y vierte sobre el cold brew con hielo.'],
       fuente: { txt: 'Relaciones habituales para cold brew listo para servir', url: '' }
+    },
+    {
+      id: 'cold-hot-bloom', metodo: 'coldbrew', nombre: 'Cold brew con hot bloom', autor: 'Técnica de hot bloom', tipo: 'Técnica', popular: false,
+      desc: 'Un bloom corto con agua recién hervida antes del agua fría: conserva más acidez y aromáticos.',
+      dosis: 50, ratio: 15, temp: null, grind: 1000, fin: 16 * 3600, long: true,
+      steps: [
+        pour(0, 0.0667, 10, 'Bloom con agua recién hervida: el mismo peso que el café'),
+        wait(10, 'Deja que desgasifique un minuto', 0),
+        pour(70, 1, 30, 'Completa con el agua fría'),
+        stir(100, 'Remueve para mojar todo y tapa'),
+        wait(120, 'Al refrigerador', 0),
+        end(16 * 3600, 'Filtra después de 16 horas (12 a 18 según el tueste)')
+      ],
+      tips: ['Ideal para tuestes claros y cafés muy frescos: realza la acidez.', 'El agua caliente del bloom cuenta dentro del agua total.'],
+      fuente: SRC.hotBloom
+    },
+    {
+      id: 'cold-tonic', metodo: 'coldbrew', nombre: 'Cold brew tonic clásico', autor: 'Técnica de café con tónica', tipo: 'Bebida fría', popular: true,
+      desc: 'Concentrado 1:7 de 18 horas servido sobre tónica fría, hielo y una rodaja de naranja.',
+      dosis: 100, ratio: 7, temp: null, grind: 1000, fin: 18 * 3600, long: true, tonica: { base: 60, factor: 2.5 },
+      steps: [
+        pour(0, 1, 60, 'Vierte el agua fría sobre el café'),
+        stir(60, 'Remueve hasta mojar todo el café y tapa'),
+        wait(90, 'Al refrigerador', 0),
+        end(18 * 3600, 'Filtra el concentrado. Para servir: hielo, tónica y el concentrado encima')
+      ],
+      tips: ['Por vaso: 60 ml de concentrado sobre 150 ml de tónica (1:2,5). Ajusta a tu gusto.', 'El concentrado dura 7 a 10 días tapado en el refrigerador.'],
+      fuente: SRC.coldTonic
     },
     {
       id: 'cold-concentrado', metodo: 'coldbrew', nombre: 'Cold brew concentrado 1:7', autor: 'Receta base', tipo: 'Receta clásica', popular: true,
@@ -628,6 +782,47 @@
     }
   ];
 
+  /* ---------- Biblioteca oficial: perfil en taza e ideal para ---------- */
+  const NOTAS = {
+    'v60-hoffmann-ultimate': ['Limpia, dulce y con buena claridad de acidez.', 'Tu V60 diaria de 2 tazas; cafés lavados de tueste claro a medio.'],
+    'v60-hoffmann-1taza': ['Balanceada y dulce, sin astringencia aunque sea poca dosis.', 'Una taza individual (15 g) sin perder extracción.'],
+    'v60-46-clasico': ['Dulzor parejo y acidez controlada; cuerpo medio.', 'Aprender a ajustar acidez y cuerpo cambiando solo los vertidos.'],
+    'v60-46-dulce': ['Más dulce y redonda, acidez suave.', 'Cafés muy ácidos o etíopes brillantes.'],
+    'v60-46-brillante': ['Acidez más viva y notas más nítidas.', 'Cafés planos o de tueste medio que necesitan chispa.'],
+    'v60-rao': ['Extracción pareja, taza limpia y dulce.', 'Quien busca repetibilidad con vertido continuo.'],
+    'v60-dos-vertidos': ['Sencilla y equilibrada.', 'Mañanas apuradas: pocos pasos.'],
+    'v60-hedrick-121': ['Cuerpo medio-alto, dulzor marcado y poca astringencia.', 'Molinos de casa con muchos finos; cafés de tueste claro.'],
+    'v60-japones-helado': ['Aromática y brillante, conserva las notas del filtro en frío.', 'Días de calor con cafés frutales o florales.'],
+    'kalita-base': ['Pareja y dulce, muy repetible.', 'Quien recién empieza con filtrados.'],
+    'chemex-clasica': ['Muy limpia, cuerpo ligero y notas nítidas.', 'Compartir: 2 a 4 tazas; cafés lavados delicados.'],
+    'aeropress-hoffmann': ['Dulce, con cuerpo y sin amargor.', 'Tu AeroPress de todos los días; perdona errores.'],
+    'aeropress-invertida': ['Con cuerpo y redonda.', 'Tuestes medios a oscuros, temperatura más baja.'],
+    'aeropress-gagne': ['Sabor completo y profundo, con cuerpo de filtro.', 'Cafés de tueste claro difíciles de extraer.'],
+    'aeropress-wendelboe': ['Limpia y brillante, estilo café de filtro.', 'Cafés nórdicos de tueste claro.'],
+    'aeropress-faux-espresso': ['Intensa y concentrada, con cuerpo.', 'Bebidas con leche o tónica sin máquina de espresso.'],
+    'aeropress-tonic': ['Refrescante, amargo-dulce y efervescente.', 'Tardes de calor; cafés naturales o etíopes.'],
+    'french-hoffmann': ['Con cuerpo pero sin sedimento ni barro.', 'Prensa francesa limpia, sin técnica de vertido.'],
+    'french-clasica': ['Cuerpo pleno y textura aceitosa.', 'Tuestes medios a oscuros, sabor clásico.'],
+    'clever-base': ['Inmersión dulce con final limpio por el papel.', 'Resultados repetibles sin hervidor de cuello de ganso.'],
+    'switch-kasuya-devil': ['Dulzor alto, acidez suave y cuerpo sedoso.', 'Cafés de tueste claro que salen ácidos en V60.'],
+    'switch-chronicler-5050': ['Claridad de pour-over con dulzor de inmersión.', 'Quien quiere un híbrido simple y repetible.'],
+    'switch-helado': ['Fresca, dulce y aromática.', 'Café helado de especialidad en 3 minutos.'],
+    'moka-base': ['Intensa y con cuerpo, sin sabor a quemado.', 'Café fuerte casero o base para bebidas con leche.'],
+    'espresso-clasico': ['Balance entre dulzor, acidez y cuerpo.', 'Punto de partida para calibrar cualquier café.'],
+    'espresso-ristretto': ['Corto, dulce y denso.', 'Cafés de tueste medio-oscuro o bebidas con leche.'],
+    'espresso-lungo': ['Más ligero y aromático, algo más amargo.', 'Tuestes claros que piden más extracción.'],
+    'espresso-tonic': ['Efervescente, cítrico y amargo-dulce.', 'Aperitivo de verano; cafés frutales.'],
+    'cold-listo': ['Suave, dulce y de baja acidez.', 'Tener café frío listo toda la semana.'],
+    'cold-hot-bloom': ['Más aromático y con algo más de acidez que el cold brew tradicional.', 'Tuestes claros y cafés muy frescos.'],
+    'cold-tonic': ['Refrescante, amargo-dulce y con burbujas.', 'Servir varios vasos a partir de un solo concentrado.'],
+    'cold-concentrado': ['Concentrado, chocolatoso y suave.', 'Diluir con leche, agua o hielo a gusto.'],
+    'cold-starbucks': ['Suave y fácil de tomar.', 'Quien tiene la jarra con filtro de Starbucks.']
+  };
+  C.RECIPES.forEach((r) => {
+    r.builtIn = true; /* biblioteca oficial: no se puede borrar, solo duplicar */
+    if (NOTAS[r.id]) { r.perfil = NOTAS[r.id][0]; r.ideal = NOTAS[r.id][1]; }
+  });
+
   /* ---------- Cafés de ejemplo (los de tu bitácora original) ---------- */
   C.SEED_BEANS = [
     { id: 'seed-cheraka', nombre: 'Etiopía Limu Cheraka', tostador: 'Coffee Culture', detalle: 'Finca Limu · Oromía, Etiopía', notas: 'Lavanda · Nuez moscada · Limón', tueste: 'claro', fechaTueste: '', color: 0, foto: 'assets/cafes/cheraka.jpg' },
@@ -635,6 +830,6 @@
     { id: 'seed-tarrazu', nombre: 'Costa Rica Colibrí Tarrazú', tostador: 'Coffee Culture', detalle: 'Tarrazú, Tres Ríos · cosecha 2025', notas: 'Chocolate amargo · Caramelo · Pomelo', tueste: 'medio', fechaTueste: '', color: 2, foto: 'assets/cafes/tarrazu.jpg' },
     { id: 'seed-qawale', nombre: 'Guatemala Qawale', tostador: 'Obra Coffee Studio', detalle: 'Valparaíso', notas: 'Chocolate con leche · Caramelo · Berries deshidratados', tueste: 'medio', fechaTueste: '2026-10-01', color: 3, foto: 'assets/cafes/qawale.jpg' },
     { id: 'seed-huila', nombre: 'Colombia Huila', tostador: 'Obra Coffee Studio', detalle: 'Valparaíso', notas: 'Mandarina · Cocoa · Azúcar morena', tueste: 'medio', fechaTueste: '2026-10-01', color: 4, foto: 'assets/cafes/huila.jpg' },
-    { id: 'seed-wineyeast', nombre: 'Colombia Wine Yeast', tostador: 'Café Local Villarrica', detalle: 'Productor Jairo Arcila', notas: 'Mora · Levadura de vino', tueste: 'medio', fechaTueste: '', color: 5, foto: 'assets/cafes/wineyeast.jpg', fermentado: true }
+    { id: 'seed-wineyeast', nombre: 'Colombia Wine Yeast', tostador: 'Café Local Villarrica', detalle: 'Productor Jairo Arcila', notas: 'Mora · Levadura de vino', tueste: 'medio', fechaTueste: '', color: 5, foto: 'assets/cafes/wineyeast.jpg', fermentado: true, proceso: 'anaerobico' }
   ];
 })();

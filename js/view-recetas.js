@@ -13,7 +13,7 @@
     const meta = ['1:' + num(rec.ratio, 1), rec.temp != null ? rec.temp + ' °C' : 'agua fría', C.duracion(rec.fin), (rec.autor || '')];
     return '<div class="opt-wrap"><button class="opt" data-act="' + o.act + '" data-id="' + esc(rec.id) + '" aria-pressed="' + !!o.selected + '" style="padding-right:50px">' +
       '<div class="opt-top"><span class="opt-name">' + esc(rec.nombre) + '</span>' +
-      (rec.custom ? '<span class="badge acc">Mía</span>' : rec.popular ? '<span class="badge">Popular</span>' : '') +
+      (rec.custom ? '<span class="badge acc">Mía</span>' : rec.popular ? '<span class="badge">Popular</span>' : rec.builtIn ? '<span class="badge">Oficial</span>' : '') +
       (o.showMethod ? '<span class="badge">' + esc(m.tag) + '</span>' : '') + '</div>' +
       '<div class="opt-sub">' + esc(rec.desc || '') + '</div>' +
       '<div class="rmeta" style="margin-top:8px">' + meta.filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div></button>' +
@@ -45,7 +45,7 @@
     const list = filtered();
     if (!list.length) {
       const msg = ui.filtro === 'mias'
-        ? '<h3>Aún no tienes recetas propias</h3><p>Crea una desde cero o personaliza una popular: entra a una receta y toca "Personalizar".</p>'
+        ? '<h3>Aún no tienes recetas propias</h3><p>Crea una desde cero o personaliza una popular: entra a una receta y toca "Duplicar y editar".</p>'
         : ui.filtro === 'favoritas'
           ? '<h3>Sin favoritas todavía</h3><p>Toca la estrella de una receta para tenerla a mano.</p>'
           : '<h3>Sin resultados</h3><p>Prueba con otra palabra o quita los filtros.</p>';
@@ -88,7 +88,9 @@
     const u = rec.metodo === 'coldbrew' ? 'ml' : 'g';
     const fuente = rec.fuente ? (rec.fuente.url ? '<a href="' + esc(rec.fuente.url) + '" target="_blank" rel="noopener">' + esc(rec.fuente.txt) + '</a>' : esc(rec.fuente.txt)) : '';
     let body = '<div class="stack">' +
-      '<div><p>' + esc(rec.desc || '') + '</p><div class="rmeta" style="margin-top:8px"><span>' + esc(C.method(rec.metodo).nombre) + '</span>' + (rec.autor ? '<span>' + esc(rec.autor) + '</span>' : '') + (rec.tipo ? '<span>' + esc(rec.tipo) + '</span>' : '') + '</div></div>' +
+      '<div><p>' + esc(rec.desc || '') + '</p>' +
+      (rec.perfil ? '<p class="perfil"><b>En taza:</b> ' + esc(rec.perfil) + (rec.ideal ? '<br><b>Ideal para:</b> ' + esc(rec.ideal) : '') + '</p>' : '') +
+      '<div class="rmeta" style="margin-top:8px"><span>' + esc(C.method(rec.metodo).nombre) + '</span>' + (rec.autor ? '<span>' + esc(rec.autor) + '</span>' : '') + (rec.tipo ? '<span>' + esc(rec.tipo) + '</span>' : '') + '</div></div>' +
       '<div class="nums">' +
       '<div class="num"><span class="v">' + num(rec.dosis, 1) + '<small>g</small></span><span class="k">Café base</span></div>' +
       '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(C.method(rec.metodo).aguaLabel) + '</span></div>' +
@@ -100,11 +102,12 @@
       r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? esc(p.total) + ' ' + u : '') + '</span></li>').join('') +
       '</ol></div>' +
       ((rec.tips && rec.tips.length) ? '<div><h3 style="margin-bottom:8px">Consejos</h3><div class="panel"><ul class="lista">' + rec.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></div></div>' : '') +
-      (fuente ? '<p class="fuente">Fuente: ' + fuente + '</p>' : '') + '</div>';
+      (fuente ? '<p class="fuente">Fuente: ' + fuente + '</p>' : '') +
+      (rec.builtIn ? '<p class="hint">Receta de la biblioteca oficial: no se puede borrar ni modificar. Duplícala para crear tu versión.</p>' : '') + '</div>';
     const fav = st.favorites.includes(rec.id);
     const foot = rec.custom
       ? '<button class="btn ghost" data-d="edit">Editar</button><button class="btn" data-d="use">Usar receta</button>'
-      : '<button class="btn ghost" data-d="copy">Personalizar</button><button class="btn" data-d="use">Usar receta</button>';
+      : '<button class="btn ghost" data-d="copy">Duplicar y editar</button><button class="btn" data-d="use">Usar receta</button>';
     C.sheet.open({
       title: rec.nombre, full: true, body, foot,
       headExtra: '<button class="fav" data-d="fav" aria-pressed="' + fav + '" aria-label="Favorita">' + (fav ? '★' : '☆') + '</button>',
@@ -163,6 +166,11 @@
   /* id: receta propia a editar | null para nueva. o: { metodo, from, dosis } */
   C.editRecipe = (id, o, onSaved) => {
     const st = S();
+    if (id && !st.recipes.some((r) => r.id === id)) {
+      /* Receta oficial (builtIn): se abre como duplicado, nunca sobre la original */
+      o = Object.assign({}, o, { from: C.recipeById(st, id) });
+      id = null;
+    }
     let base;
     if (id) base = st.recipes.find((r) => r.id === id);
     else if (o.from) base = o.from;
@@ -175,6 +183,9 @@
       dosis: dosisBase,
       ratio: Math.round(base.ratio * 100) / 100,
       hielo: base.hielo > 0 ? base.hielo : 0,
+      tonica: base.tonica ? { base: base.tonica.base || null, factor: base.tonica.factor } : null,
+      perfil: base.perfil || '',
+      ideal: base.ideal || '',
       temp: base.temp,
       grind: base.grind,
       tips: (base.tips || []).join('\n'),
@@ -304,6 +315,7 @@
           const del = e.target.closest('[data-del]');
           if (del) { m.steps.splice(Number(del.closest('.step-row').dataset.i), 1); redrawSteps(); return; }
           if (e.target.closest('[data-delete-recipe]')) {
+            if (!st.recipes.some((r) => r.id === id)) return; /* las oficiales no se borran */
             C.confirm('¿Eliminar receta?', 'Se borrará "' + m.nombre + '" de tus recetas. Las preparaciones ya guardadas en la bitácora no cambian.', 'Eliminar', true).then((ok) => {
               if (!ok) return;
               st.recipes = st.recipes.filter((r) => r.id !== id);
@@ -356,7 +368,7 @@
           try {
             rec = C.schema.recipe({
               id: id || C.uid(), custom: true, metodo: m.metodo, nombre: m.nombre.trim(), autor: 'Mía', tipo: 'Mi receta', popular: false,
-              desc: m.desc.trim(), dosis: m.dosis, ratio: m.ratio, hielo: m.hielo, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
+              desc: m.desc.trim(), perfil: m.perfil, ideal: m.ideal, tonica: m.tonica, dosis: m.dosis, ratio: m.ratio, hielo: m.hielo, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
               steps, tips: m.tips.split('\n').map((x) => x.trim()).filter(Boolean), fuente: null
             });
           } catch (err) {

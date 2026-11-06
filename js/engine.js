@@ -126,13 +126,66 @@
   C.allRecipes = (state) => C.RECIPES.concat(state.recipes || []);
   C.recipeById = (state, id) => C.allRecipes(state).find((r) => r.id === id);
 
+  /* Días de calendario desde el tueste (hoy = 0), sin importar la hora del día */
   C.roastAgeDays = (bean) => {
     if (!bean || !bean.fechaTueste) return null;
-    const d = new Date(bean.fechaTueste + 'T12:00:00');
+    const d = new Date(bean.fechaTueste + 'T00:00:00');
     if (isNaN(d)) return null;
-    return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
+    const hoy = new Date();
+    const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    return Math.max(0, Math.round((hoy0 - d) / 86400000));
   };
 
+
+  /* ---------- Cerebro barista: frescura, proceso, inventario ---------- */
+  /* Semáforo de frescura por días desde el tueste (0–5 muy fresco, 6–30 óptimo, 31+ perdiendo aromáticos) */
+  C.frescura = (bean) => {
+    const d = C.roastAgeDays(bean);
+    if (d == null) return null;
+    if (d <= 5) return { id: 'fresco', dias: d, nombre: 'Muy fresco · mucho CO₂', consejo: 'Alarga el bloom a 45–60 s o agita suave al inicio para liberar el gas.' };
+    if (d <= 30) return { id: 'optimo', dias: d, nombre: 'En su punto óptimo', consejo: 'Momento ideal: prepara la receta tal cual.' };
+    return { id: 'viejo', dias: d, nombre: 'Perdiendo aromáticos', consejo: 'Muele 1–2 clics más fino, sube 1 a 2 °C el agua o acorta el ratio.' };
+  };
+  C.diasTxt = (d) => (d === 0 ? 'tostado hoy' : 'hace ' + d + (d === 1 ? ' día' : ' días'));
+
+  /* Proceso del café (los antiguos "fermentado: true" cuentan como anaeróbico) */
+  C.procesoDe = (bean) => C.byId(C.PROCESOS, bean && (bean.proceso || (bean.fermentado ? 'anaerobico' : 'lavado'))) || C.PROCESOS[0];
+
+  /* Inventario: gramos que quedan y tazas aproximadas para una dosis */
+  C.inventario = (bean, dosis) => {
+    if (!bean || typeof bean.pesoRestante !== 'number') return null;
+    const g = Math.max(0, bean.pesoRestante);
+    const d = dosis > 0 ? dosis : 15;
+    return { gramos: g, tazas: Math.floor(g / d + 1e-9), dosis: d };
+  };
+  C.inventarioTxt = (inv) => 'Quedan ' + C.num(inv.gramos, 0) + ' g · ≈ ' + inv.tazas + (inv.tazas === 1 ? ' taza' : ' tazas') + ' de ' + C.num(inv.dosis, 1) + ' g';
+
+  /* Palabra de la unidad que se cuenta (clic/clics, marca/marcas, punto/puntos) */
+  C.unitWord = (g, n) => {
+    const u = C.unitBase(g);
+    const one = Math.abs(n - 1) < 1e-9;
+    if (u === 'clics') return one ? 'clic' : 'clics';
+    if (u === 'marcas') return one ? 'marca' : 'marcas';
+    return one ? 'punto' : 'puntos';
+  };
+
+  /* Brújula del café: consejo accionable para la próxima taza según el diagnóstico */
+  C.consejoPara = (diagId, snap) => {
+    const g = C.grinder(snap.grinderId);
+    const n = C.notch(g, snap.um || 550);
+    const paso = C.num(n, 2) + (n * 2 <= g.max ? '–' + C.num(n * 2, 2) : '') + ' ' + C.unitWord(g, 2);
+    const frio = snap.temp == null;
+    const ratio = snap.dosis > 0 ? snap.agua / snap.dosis : 0;
+    switch (diagId) {
+      case 'sub': return 'Próxima taza: muele ' + paso + ' más fino' + (frio ? ' o deja reposar 2 h más.' : ' o sube 2 °C el agua.');
+      case 'sobre': return 'Próxima taza: muele ' + paso + ' más grueso' + (frio ? ' o filtra 2 h antes.' : ' o baja 2 °C el agua.');
+      case 'debil': return 'Próxima taza: sube 1 g de café' + (ratio > 3 ? ' (relación 1:' + C.num(ratio - 1, 1) + ')' : '') + ' o muele ' + C.num(n, 2) + ' ' + C.unitWord(g, n) + ' más fino.';
+      case 'intenso': return 'Próxima taza: baja 1 g de café' + (ratio > 3 ? ' (relación 1:' + C.num(ratio + 1, 1) + ')' : '') + ' o muele ' + C.num(n, 2) + ' ' + C.unitWord(g, n) + ' más grueso.';
+      default: return 'Próxima taza: repite exactamente esta receta.';
+    }
+  };
+  /* Dirección de corrección del molino para un diagnóstico (−1 más fino, +1 más grueso) */
+  C.diagDir = (diagId) => (diagId === 'sub' ? -1 : diagId === 'sobre' ? 1 : 0);
 
   /* Frase natural según el tipo de molino: "a 16 clics", "en la posición 27", "en el dial 4⅔" */
   const ajusteTxt = (g, f) => {
@@ -140,6 +193,7 @@
     if (g.unidad === 'clics') return 'a ' + f.main + ' clics' + extra;
     if (g.unidad === 'posición') return 'en la posición ' + f.main;
     if (g.unidad === 'dial') return 'en el dial ' + f.main + extra;
+    if (g.unidad === 'marcas') return 'a ' + f.main + ' marcas del cero';
     return 'en ' + f.main + ' de la escala';
   };
 
@@ -173,6 +227,8 @@
         temp += rost.temp;
         if (rost.nota) notas.push(rost.nota);
       }
+      const proc = bean ? C.procesoDe(bean) : null;
+      if (proc && proc.temp) { temp += proc.temp; notas.push(proc.nota); }
     }
 
     /* Molienda */
@@ -180,21 +236,19 @@
     const rost = bean && C.ROASTS[bean.tueste];
     if (rost) grindFactor += rost.grind;
 
-    const dias = C.roastAgeDays(bean);
+    /* Semáforo de frescura */
+    const fr = C.frescura(bean);
     let bloomExtra = 0;
-    if (dias != null) {
-      if (dias <= 5) {
-        grindFactor += 0.04;
-        if (SHIFT_METHODS.includes(rec.metodo)) bloomExtra = 10;
-        notas.push('Tostado hace ' + (dias === 0 ? 'menos de un día' : dias + (dias === 1 ? ' día' : ' días')) + ': libera mucho gas, así que la molienda va un poco más gruesa' + (bloomExtra ? ' y el bloom dura 10 s más.' : '.'));
-      } else if (dias > 56) {
-        grindFactor -= 0.04;
-        if (temp != null) temp += 1;
-        notas.push('Tostado hace ' + Math.round(dias / 7) + ' semanas: rinde menos, se compensa con molienda algo más fina' + (temp != null ? ' y 1 °C más de agua.' : '.'));
-      }
-    }
-    if (bean && bean.fermentado) {
-      notas.push('Es un café fermentado: se extrae con más facilidad. Si sale muy intenso o alcohólico, baja 1 a 2 °C y muele un poco más grueso.');
+    if (fr && fr.id === 'fresco') {
+      /* Muy fresco: el bloom dura al menos ~60 s (máx. +20 s) en métodos de vertido; en inmersión, agitar */
+      const firstPour = rec.steps[0] && rec.steps[0].kind === 'pour' ? rec.steps[0] : null;
+      const nextPour = firstPour ? rec.steps.find((x) => x.kind === 'pour' && x.t > 0) : null;
+      if (SHIFT_METHODS.includes(rec.metodo) && nextPour) bloomExtra = Math.min(20, Math.max(0, 60 - nextPour.t));
+      notas.push('Muy fresco (' + C.diasTxt(fr.dias) + '): mucho CO₂. ' + (bloomExtra ? 'Alargamos el bloom ' + bloomExtra + ' s; si aún burbujea, agita suavemente.' : 'Agita o remueve suave al inicio para liberar el gas.'));
+    } else if (fr && fr.id === 'viejo') {
+      grindFactor -= 0.04;
+      if (temp != null) temp += 1;
+      notas.push('Perdiendo aromáticos (' + C.diasTxt(fr.dias) + '): ya ajustamos la molienda algo más fina' + (temp != null ? ' y +1 °C' : '') + '. Si sigue plano, acorta el ratio o sube otro grado.');
     }
 
     if (temp != null) temp = clamp(Math.round(temp), 60, 100);
@@ -240,6 +294,14 @@
     const total = ultimo.t;
     const largo = !!rec.long || total > 1800;
 
+    /* Bebidas con tónica: base por vaso (fija o la salida de café) y tónica = base × factor */
+    let tonica = null;
+    if (rec.tonica && rec.tonica.factor > 0) {
+      const salida = rec.metodo === 'espresso' ? agua : Math.max(0, Math.round(agua - 2 * dosis));
+      const base = rec.tonica.base > 0 ? rec.tonica.base : salida;
+      tonica = { ml: Math.round(base * rec.tonica.factor), base, vasos: rec.tonica.base > 0 ? Math.max(1, Math.floor(salida / base)) : 1 };
+    }
+
     /* Preparación */
     const prep = [];
     if (rec.metodo === 'coldbrew') {
@@ -257,6 +319,7 @@
         ? 'Pon el café en el portafiltro, nivela y compacta parejo. Taza sobre la balanza en cero.'
         : 'Pon el café, nivela la cama con un golpecito suave y deja la balanza en cero.');
     }
+    if (tonica) prep.push('Para servir: vaso lleno de hielo, ' + tonica.ml + ' ml de tónica bien fría y ' + tonica.base + ' ml de café vertido lento encima' + (tonica.vasos > 1 ? ' (alcanza para unos ' + tonica.vasos + ' vasos)' : '') + '. Termina con cáscara de naranja o limón.');
     prep.push('Parte el temporizador junto con el primer paso.');
 
     /* Notas finales */
@@ -270,7 +333,7 @@
     return {
       rec, metodo, tune, grinder, bean, dosis, ratio, ratioAgua, agua, hielo, aguaTotal, temp, um, nivel, largo,
       setting: st.value, settingMain: fmt.main, settingExtra: fmt.extra, unidad: grinder.unidad,
-      cat, rango: rango ? rango.map((v) => C.fmtSetting(grinder, v).main) : null,
+      cat, rango: rango ? rango.map((v) => C.fmtSetting(grinder, v).main) : null, tonica, frescura: fr,
       pasos, total, prep, notas, avisos,
       rinde: rec.metodo === 'coldbrew' ? Math.round(agua - 2 * dosis) : null
     };

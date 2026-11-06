@@ -87,9 +87,27 @@
   function beanRow(c) {
     const b = c.bean;
     if (!b) return '<button class="row-btn" data-act="pick-bean" data-k="bean"><div class="r-body"><span class="r-k">Café</span><span class="r-v">Sin especificar</span><span class="r-s">Elige uno para ajustar temperatura y molienda al tueste</span></div><span class="chev" aria-hidden="true">›</span></button>';
-    const dias = C.roastAgeDays(b);
-    const sub = [C.ROASTS[b.tueste] ? 'Tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', dias != null ? 'hace ' + dias + (dias === 1 ? ' día' : ' días') : ''].filter(Boolean).join(' · ');
-    return '<button class="row-btn" data-act="pick-bean" data-k="bean">' + beanThumb(b) + '<div class="r-body"><span class="r-k">Café</span><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc(sub || b.tostador || '') + '</span></div><span class="chev" aria-hidden="true">›</span></button>';
+    const proc = C.procesoDe(b);
+    const sub = [C.ROASTS[b.tueste] ? 'Tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', proc.id !== 'lavado' ? proc.nombre.toLowerCase() : ''].filter(Boolean).join(' · ');
+    const inv = C.inventario(b, c.dosis);
+    return '<button class="row-btn" data-act="pick-bean" data-k="bean">' + beanThumb(b) + '<div class="r-body"><span class="r-k">Café</span><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc(sub || b.tostador || '') + '</span>' +
+      (C.frescura(b) || inv ? '<span class="r-s bean-meta">' + frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</span>' : '') +
+      '</div><span class="chev" aria-hidden="true">›</span></button>';
+  }
+  /* Semáforo de frescura: insignia con color + texto (no depende solo del color) */
+  function frescuraBadge(b) {
+    const fr = C.frescura(b);
+    return fr ? '<span class="fresh f-' + esc(fr.id) + '"><i aria-hidden="true"></i>' + esc(fr.nombre) + ' · ' + esc(C.diasTxt(fr.dias)) + '</span>' : '';
+  }
+  C.frescuraBadge = frescuraBadge;
+
+  /* Brújula: último diagnóstico de este café con este método */
+  function brujula(c) {
+    if (!c.bean) return '';
+    const b = S().brews.find((x) => x.beanId === c.bean.id && x.metodo === c.rec.metodo && x.diagnostico);
+    if (!b) return '';
+    const d = C.byId(C.DIAGS, b.diagnostico);
+    return '<div class="callout brujula"><b>Brújula</b> · Tu última taza de ' + esc(c.bean.nombre) + ' en ' + esc(C.method(c.rec.metodo).nombre) + ' (' + esc(C.fechaCorta(b.ts)) + ') salió <b>' + esc(d ? d.nombre.toLowerCase() : '') + '</b>. ' + esc(b.consejo || C.consejoPara(b.diagnostico, b)) + '</div>';
   }
   function beanThumb(b) {
     return b.foto ? '<img class="thumb" src="' + esc(b.foto) + '" alt="">' : '<span class="thumb" style="display:grid;place-items:center;background:var(--accent-soft)"><span class="dot" style="--c:' + C.beanColor(b) + '"></span></span>';
@@ -113,6 +131,8 @@
     let h = '<section class="ficha" aria-live="polite" aria-label="Receta calculada">';
     h += '<div class="ficha-top">' + media + '<div style="min-width:0"><h2>' + esc(rec.nombre) + '</h2><div class="ficha-sub"><span class="dot"></span><span>' + sub + '</span>' +
       (rec.custom ? '<span class="badge acc">Mía</span>' : '') + (c.bean ? '<span class="badge">' + esc(c.bean.nombre) + '</span>' : '') + '</div></div></div>';
+    if (rec.perfil) h += '<p class="perfil"><b>En taza:</b> ' + esc(rec.perfil) + (rec.ideal ? '<br><b>Ideal para:</b> ' + esc(rec.ideal) : '') + '</p>';
+    h += brujula(c);
 
     h += '<div class="nums">';
     h += '<div class="num big"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + (r.settingExtra ? ' · ' + esc(r.settingExtra) : '') + '</small></span><span class="k">Molienda en ' + esc(r.grinder.nombre) + '</span><span class="r">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + '</span>' +
@@ -120,11 +140,14 @@
     h += '<div class="num"><span class="v">' + num(r.dosis, 1) + '<small>g</small></span><span class="k">Café molido</span></div>';
     h += '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(m.aguaLabel) + '</span>' + (rec.metodo === 'moka' ? '<span class="r">Hasta debajo de la válvula</span>' : '') + (r.hielo ? '<span class="r">Caliente; más el hielo</span>' : '') + '</div>';
     if (r.hielo) h += '<div class="num"><span class="v">' + esc(r.hielo) + '<small>g</small></span><span class="k">Hielo en la jarra</span><span class="r">' + Math.round(rec.hielo * 100) + ' % del agua total</span></div>';
+    if (r.tonica) h += '<div class="num"><span class="v">' + esc(r.tonica.ml) + '<small>ml</small></span><span class="k">Tónica por vaso</span><span class="r">' + esc(r.tonica.base) + ' ml de café encima' + (r.tonica.vasos > 1 ? ' · ' + esc(r.tonica.vasos) + ' vasos' : '') + '</span></div>';
     h += '<div class="num"><span class="v">' + ratioTxt + '</span><span class="k">Relación café : agua</span><span class="r">' + num(1000 / r.ratio, 0) + ' g por litro</span></div>';
     h += '<div class="num"><span class="v">' + (r.temp != null ? esc(r.temp) + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span>' + (r.temp != null && r.temp >= 93 ? '<span class="r">Hierve, espera ' + (r.temp >= 98 ? '15 s' : r.temp >= 96 ? '1 min' : '1,5 a 2 min') + '</span>' : '') + '</div>';
     h += '<div class="num"><span class="v ' + (r.largo ? '' : '') + '">' + C.duracion(r.total) + '</span><span class="k">' + (r.largo ? 'Tiempo de remojo' : 'Tiempo total') + '</span>' + (r.rinde ? '<span class="r">Rinde unos ' + esc(r.rinde) + ' ml</span>' : '') + '</div>';
     h += '</div>';
 
+    const inv = C.inventario(c.bean, r.dosis);
+    if (inv && inv.gramos < r.dosis) h += '<div class="callout warn">Te quedan ' + esc(C.num(inv.gramos, 0)) + ' g de ' + esc(c.bean.nombre) + ': no alcanza para ' + esc(C.num(r.dosis, 1)) + ' g.</div>';
     r.avisos.forEach((a) => { h += '<div class="callout warn">' + esc(a) + '</div>'; });
 
     const ch = C.chart(r);
@@ -155,7 +178,7 @@
     if (rec.fuente) {
       h += '<div class="fuente">Fuente: ' + (rec.fuente.url ? '<a href="' + esc(rec.fuente.url) + '" target="_blank" rel="noopener">' + esc(rec.fuente.txt) + '</a>' : esc(rec.fuente.txt)) + '. Los valores son un punto de partida: cada molino y cada café se desvían un poco.</div>';
     }
-    h += '<div><button class="btn ghost sm" data-act="customize">Guardar como mi receta y editarla</button></div>';
+    h += '<div><button class="btn ghost sm" data-act="customize">Duplicar y editar como mi receta</button></div>';
     h += '</section>';
     return h;
   }
@@ -273,7 +296,9 @@
     function html() {
       let body = '<div class="stack-s"><button class="opt" data-id="" aria-pressed="' + (!st.session.bean) + '"><span class="opt-name">Sin especificar</span><div class="opt-sub">Usa los valores de la receta tal cual</div></button>';
       st.beans.forEach((b) => {
-        body += '<button class="opt" data-id="' + esc(b.id) + '" aria-pressed="' + (b.id === st.session.bean) + '"><div style="display:flex;gap:12px;align-items:center">' + beanThumb(b) + '<div style="min-width:0"><span class="opt-name">' + esc(b.nombre) + '</span><div class="opt-sub">' + esc([b.tostador, b.notas].filter(Boolean).join(' · ')) + '</div></div></div></button>';
+        const inv = C.inventario(b, C.current().dosis);
+        body += '<button class="opt" data-id="' + esc(b.id) + '" aria-pressed="' + (b.id === st.session.bean) + '"><div style="display:flex;gap:12px;align-items:center">' + beanThumb(b) + '<div style="min-width:0"><span class="opt-name">' + esc(b.nombre) + '</span><div class="opt-sub">' + esc([b.tostador, b.notas].filter(Boolean).join(' · ')) + '</div>' +
+          (C.frescura(b) || inv ? '<div class="opt-sub bean-meta">' + frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</div>' : '') + '</div></div></button>';
       });
       return body + '</div>';
     }

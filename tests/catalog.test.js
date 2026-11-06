@@ -11,7 +11,7 @@ const CAT_IDS = C.GRIND_CATS.map((c) => c.id);
 /* ---------- 1. Molinos ---------- */
 const gids = C.GRINDERS.map((g) => g.id);
 ok('ids de molino únicos', new Set(gids).size === gids.length);
-['c3s', 's3', 's5', 'comandante', 'comandante-rc', 'jxpro', 'kultra', 'zp6', 'k6', 'ode', 'opus', 'encore-esp'].forEach((id) =>
+['c3s', 's3', 's5', 'comandante', 'comandante-rc', 'jxpro', 'kultra', 'zp6', 'k6', 'ode', 'opus', 'encore-esp', 'niche', 'df64', 'mignon-specialita', 'mignon-zero', 'lagom-mini', 'hario'].forEach((id) =>
   ok('existe el molino ' + id, gids.includes(id)));
 ['c3s', 's5', 'comandante', 'jxpro', 'k6', 'hario', 'encore', 'ode', 'wilfa', 'niche', 'breville', 'generico'].forEach((id) =>
   ok('se conserva el id histórico ' + id + ' (datos guardados)', gids.includes(id)));
@@ -90,7 +90,7 @@ ok('todos los métodos tienen categoría de molienda', C.METHODS.every((m) => CA
 ok('existe el método Hario Switch', !!C.METHODS.find((m) => m.id === 'switch'));
 const rids = C.RECIPES.map((r) => r.id);
 ok('ids de receta únicos', new Set(rids).size === rids.length);
-['v60-46-clasico', 'v60-hoffmann-1taza', 'v60-hedrick-121', 'switch-kasuya-devil', 'aeropress-gagne', 'v60-japones-helado'].forEach((id) =>
+['v60-46-clasico', 'v60-hoffmann-1taza', 'v60-hedrick-121', 'switch-kasuya-devil', 'switch-chronicler-5050', 'switch-helado', 'aeropress-hoffmann', 'aeropress-gagne', 'aeropress-wendelboe', 'aeropress-faux-espresso', 'aeropress-tonic', 'v60-japones-helado', 'cold-listo', 'cold-hot-bloom', 'cold-tonic', 'espresso-tonic', 'french-hoffmann', 'moka-base'].forEach((id) =>
   ok('existe la receta ' + id, rids.includes(id)));
 C.RECIPES.forEach((r) => {
   const t = r.id + ': ';
@@ -170,11 +170,15 @@ const real = (id) => C.settingFor(C.grinder(id), 550, st.settings.offsets[id] ||
 ok('migración C3S: conserva tu ajuste real (16 + 2 = 18 clics)', real('c3s') === 18);
 ok('migración S5 Pro: 68 + 5 clics = dial 7,3', near(real('s5'), 7.3));
 ok('migración JX-Pro: 60 − 3 = 57 clics', real('jxpro') === 57);
-ok('migración no toca molinos sin cambios (Niche)', st.settings.offsets.niche === 1);
-ok('datos quedan en versión 2', st.v === 2);
+ok('migración Niche v2→v3 (guía oficial): conserva 27 + 1 = 28', real('niche') === 28);
+ok('datos quedan en versión 3', st.v === 3);
 store['bitacora-cafe.v1'] = JSON.stringify(st);
 C.store.load();
-ok('migrar es idempotente (v2 no se vuelve a migrar)', real('c3s') === 18 && near(real('s5'), 7.3));
+ok('migrar es idempotente (v3 no se vuelve a migrar)', real('c3s') === 18 && near(real('s5'), 7.3) && real('niche') === 28);
+store['bitacora-cafe.v1'] = JSON.stringify({ v: 2, settings: { grinder: 'niche', offsets: { niche: -2, c3s: 1 } }, brews: [] });
+C.store.load();
+st = C.store.get();
+ok('desde v2 solo migra el Niche (27 − 2 = 25) y deja la C3S', real('niche') === 25 && st.settings.offsets.c3s === 1);
 C.store.import(JSON.stringify({ app: 'bitacora-cafe', datos: v1 }));
 st = C.store.get();
 ok('importar un respaldo v1 también migra', real('c3s') === 18);
