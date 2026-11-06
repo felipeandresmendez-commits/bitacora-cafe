@@ -4,8 +4,9 @@
   const KEY = 'bitacora-cafe.v1';
   const OLD_KEY = 'bitacora-v60'; // de la versión anterior (artefacto), solo para migrar preferencias
 
+  const DATA_V = 2;
   const defaults = () => ({
-    v: 1,
+    v: DATA_V,
     settings: { grinder: 'c3s', offsets: {}, theme: 'auto', sound: true, vibrate: true, wake: true },
     session: { metodo: 'v60', receta: 'v60-hoffmann-ultimate', bean: '', dosis: null, tune: 'equilibrado' },
     beans: C.SEED_BEANS.map((b) => Object.assign({}, b)),
@@ -19,11 +20,28 @@
   function merge(clean) {
     const d = defaults();
     const out = Object.assign(d, clean);
-    out.v = 1;
+    out.v = DATA_V;
     out.settings = Object.assign(defaults().settings, clean.settings || {});
     out.settings.offsets = Object.assign({}, (clean.settings && clean.settings.offsets) || {});
     out.session = Object.assign(defaults().session, clean.session || {});
     return out;
+  }
+
+  /* v1 → v2: cambiaron las tablas de algunos molinos. "Mi ajuste" guarda un desvío sobre la tabla,
+     así que se recalcula para conservar el ajuste REAL que el usuario calibró a molienda media (550 µm).
+     base = valor de la tabla v1 a 550 µm; escala convierte unidades (S5 Pro: clics → décimas del dial). */
+  const V1_BASE = { c3s: [16, 1], s5: [68, 0.1], comandante: [24, 1], jxpro: [60, 1], k6: [75, 1], ode: [4, 1] };
+  function migrate(st, fromV) {
+    if (fromV >= 2) return;
+    const off = st.settings.offsets;
+    Object.keys(V1_BASE).forEach((id) => {
+      if (typeof off[id] !== 'number') return;
+      const g = C.grinder(id);
+      const [base, escala] = V1_BASE[id];
+      const real = (base + off[id]) * escala;
+      const nuevo = Math.round((real - C.settingFor(g, 550, 0).value) / g.paso) * g.paso;
+      if (Math.abs(nuevo) < 1e-6) delete off[id]; else off[id] = Math.round(nuevo * 1000) / 1000;
+    });
   }
 
   let mem = null; // respaldo si localStorage no está disponible
@@ -35,7 +53,9 @@
     if (raw) {
       try {
         /* Modo tolerante: si algo guardado está corrupto o fue manipulado, se descarta solo eso */
-        state = merge(C.schema.state(JSON.parse(raw), { lenient: true }));
+        const clean = C.schema.state(JSON.parse(raw), { lenient: true });
+        state = merge(clean);
+        migrate(state, clean.v || 1);
       } catch (e) { state = defaults(); }
     } else {
       /* Primera vez: rescata el molino y el café elegidos en la versión anterior */
@@ -96,6 +116,7 @@
       if (wrapped && obj.app !== 'bitacora-cafe') throw new C.schema.Invalid('El archivo no es un respaldo de la Bitácora');
       const clean = C.schema.state(wrapped ? obj.datos : obj, { lenient: false });
       const next = merge(clean);
+      migrate(next, clean.v || 1);
       next.active = null;
       state = next;
       sanitize();

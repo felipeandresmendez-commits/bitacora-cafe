@@ -4,9 +4,9 @@ App web para preparar café: eliges **método**, **receta**, **molino** y **caf�
 
 ## Qué incluye
 
-- **9 métodos**: V60, Kalita Wave, Chemex, AeroPress, prensa francesa, Clever, moka, espresso y cold brew.
-- **21 recetas populares** (Hoffmann, Kasuya 4:6, etc.) con su fuente, más tus propias recetas (editor de pasos incluido).
-- **12 molinos** (Timemore C3S y S5 Pro, Comandante, 1Zpresso, Kingrinder, Hario, Baratza Encore, Fellow Ode, Wilfa, Niche, Breville y genérico). Cada receta se traduce a clics o posición de *tu* molino.
+- **10 métodos**: V60, Kalita Wave, Chemex, AeroPress, prensa francesa, Clever, Hario Switch, moka, espresso y cold brew.
+- **25 recetas populares** (Hoffmann, Kasuya 4:6 y "receta del diablo" para Switch, Hedrick 1-2-1, AeroPress de 10 min de Gagné, V60 japonés helado, etc.) con su fuente, más tus propias recetas (editor de pasos incluido).
+- **18 molinos** (Timemore C2/C3/C3S, S3 y S5 Pro; Comandante C40 MK4 y con Red Clix; 1Zpresso JX-Pro, K-Ultra y ZP6 Special; Kingrinder K6; Hario; Fellow Ode Gen 2 y Opus; Baratza Encore ESP y Encore clásico; Wilfa; Niche; Breville y genérico). Cada receta se traduce a la unidad real de *tu* molino (clics, dial con décimas, vuelta.número.clic de 1Zpresso) y muestra el rango para ese método. En **Equipo** ves la guía de tu molino para cada método, de extra fino (ibrik) a prensa y cold brew.
 - **Calibración**: "Equipo → Mi ajuste" corrige todas las moliendas según lo que a ti te funciona.
 - **Mis cafés**: tueste y fecha de tueste ajustan temperatura y molienda automáticamente.
 - **Modo preparación**: temporizador a pantalla completa, meta de balanza en vivo, avisos sonoros, pantalla encendida.
@@ -33,7 +33,9 @@ index.html            estructura y carga de scripts
 css/styles.css        estilos (tema claro/oscuro automático)
 js/data.js            molinos, métodos, recetas, cafés de ejemplo  ← aquí agregas recetas o molinos
 js/engine.js          cálculo de molienda, temperatura y pasos
-js/store.js           guardado en localStorage
+js/schema.js          validación estricta de todo lo que se guarda
+js/store.js           guardado en localStorage (y migración de datos)
+tests/                pruebas: node tests/schema.test.js · node tests/catalog.test.js · ui-375 (Chrome)
 js/ui.js              hojas modales, avisos, gráfico
 js/view-*.js          pantallas: Preparar, Recetas, Bitácora, Equipo
 js/cronometro.js      modo preparación y registro

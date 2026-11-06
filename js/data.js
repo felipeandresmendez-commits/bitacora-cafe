@@ -6,6 +6,7 @@
 
   /* ---------- Niveles de molienda (tamaño de partícula aproximado en micras) ---------- */
   C.GRIND_LEVELS = [
+    { um: 150, f: 'extra fina', nombre: 'Extra fino', desc: 'Como talco (café turco / ibrik)' },
     { um: 250, f: 'espresso', nombre: 'Espresso', desc: 'Polvo fino, como harina gruesa' },
     { um: 350, f: 'fina', nombre: 'Fino', desc: 'Como sal fina (moka)' },
     { um: 450, f: 'media-fina', nombre: 'Medio-fino', desc: 'Como arena fina' },
@@ -15,130 +16,196 @@
     { um: 1000, f: 'extra gruesa', nombre: 'Extra grueso', desc: 'Como pimienta recién partida' }
   ];
 
+  /* ---------- Categorías de molienda por método ----------
+     lo/hi: banda de partícula (micras); um: centro de la banda. Cada método apunta a una categoría
+     (campo "cat" en C.METHODS) y cada molino declara su rango real para cada categoría. */
+  C.GRIND_CATS = [
+    { id: 'turco', nombre: 'Extra fino · Ibrik', lo: 100, hi: 200, um: 150 },
+    { id: 'espresso', nombre: 'Espresso', lo: 200, hi: 300, um: 250 },
+    { id: 'aeropress', nombre: 'AeroPress / Moka', lo: 300, hi: 500, um: 400 },
+    { id: 'pourover', nombre: 'V60 / Pour-over', lo: 450, hi: 650, um: 550 },
+    { id: 'filtro', nombre: 'Chemex / Filtro', lo: 650, hi: 800, um: 725 },
+    { id: 'prensa', nombre: 'Prensa / Cold brew', lo: 800, hi: 1100, um: 950 }
+  ];
+
   /* ---------- Molinos ----------
-     puntos: [micras, ajuste]. Se interpola entre ellos. Número mayor = más grueso en todos.
-     spread: cuánto se mueve el "rango" alrededor del valor sugerido.
-     confianza: qué tan seguros estamos de la tabla (baja = calibra con tu primer café). */
+     Unidades internas (min, max, paso, rangos, offsets de calibración) = lo que se cuenta al ajustar:
+     clics desde cero, posición del dial o décimas del dial. Número mayor = más grueso en todos.
+     rangos: { categoría: [desde, hasta] | null } en esas unidades; null = el molino no sirve para eso.
+       Con rangos, la tabla de interpolación (puntos) se deriva sola: el centro de cada rango va al
+       centro de micras de su categoría. Sin rangos (molinos antiguos), se usan "puntos" a mano.
+     fmt: cómo se lee en el molino. int = número; clicsVuelta = clics + vueltas (cpr clics/vuelta);
+       rnc = vuelta.número.clic de 1Zpresso (cpr clics/vuelta, cpn clics/número; corto = sin vuelta 0);
+       decimas = dial con un decimal; thirds = tercios; quarters = cuartos.
+     base: unidad que se cuenta al calibrar si difiere de la unidad mostrada.
+     confianza: media = basada en tabla del fabricante o guías coincidentes; baja = estimada. */
   C.GRINDERS = [
     {
-      id: 'c3s', nombre: 'Timemore C3S', marca: 'Timemore', tipo: 'manual', unidad: 'clics', fmt: 'int',
-      min: 0, max: 40, paso: 1, spread: 1, minUm: 200, confianza: 'media',
-      puntos: [[250, 8], [350, 11], [450, 14], [550, 16], [700, 20], [850, 24], [1000, 28]],
-      nota: 'Cuenta desde cero: las muelas apenas en contacto, y abre el dial el número de clics indicado.'
+      id: 'c3s', nombre: 'Timemore C2 / C3 / C3S', marca: 'Timemore', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      min: 0, max: 36, paso: 1, minUm: 200, confianza: 'media',
+      rangos: { turco: null, espresso: [7, 9], aeropress: [10, 13], pourover: [13, 16], filtro: [16, 19], prensa: [18, 24] },
+      nota: 'Clics desde cero (muelas apenas en contacto). Sirve para C2, C3 y C3S; la C3 ESP usa otra escala. La C2 llega justo a espresso: rinde mejor en moka y filtro.'
     },
     {
-      id: 's5', nombre: 'Timemore S5 Pro', marca: 'Timemore', tipo: 'manual', unidad: 'clics', fmt: 'dialS5',
-      min: 0, max: 100, paso: 1, spread: 2, minUm: 200, confianza: 'baja',
-      puntos: [[250, 51], [350, 57], [450, 64], [550, 68], [700, 77], [850, 86], [1000, 95]],
-      nota: 'Cuenta clics desde cero. El dial numerado equivale a clics ÷ 10 (por ejemplo 68 clics = 6,8).'
+      id: 's3', nombre: 'Timemore Chestnut S3', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
+      min: 0, max: 9.9, paso: 0.1, minUm: 200, confianza: 'media',
+      rangos: { turco: null, espresso: [0.5, 1.5], aeropress: [2, 5], pourover: [5, 7], filtro: [6.5, 8], prensa: [8, 9.5] },
+      nota: 'Ajuste externo: se lee número y clics (6,8 = número 6 y 8 clics). 10 clics por número, unas 15 micras por clic. La S3 ESP llega algo más fino para espresso.'
     },
     {
-      id: 'comandante', nombre: 'Comandante C40', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
-      min: 0, max: 45, paso: 1, spread: 1, minUm: 200, confianza: 'media',
-      puntos: [[250, 10], [350, 15], [450, 20], [550, 24], [700, 29], [850, 33], [1000, 38]],
-      nota: 'Aprieta la tuerca hasta que tope y abre el número de clics indicado.'
+      id: 's5', nombre: 'Timemore Chestnut S5 Pro', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
+      min: 0, max: 9.9, paso: 0.1, minUm: 200, confianza: 'baja',
+      rangos: { turco: null, espresso: [0.5, 1.5], aeropress: [2, 5], pourover: [5, 7], filtro: [6.5, 8], prensa: [8, 9.5] },
+      nota: 'Ajuste externo de 90 pasos por vuelta (unas 15 micras por paso), igual que la S3: se lee número y clics (6,8 = número 6 y 8 clics). No hay tabla oficial publicada; calibra con "Mi ajuste".'
     },
     {
-      id: 'jxpro', nombre: '1Zpresso JX / JX-Pro', marca: '1Zpresso', tipo: 'manual', unidad: 'clics', fmt: 'int',
-      min: 0, max: 130, paso: 1, spread: 3, minUm: 150, confianza: 'baja',
-      puntos: [[250, 25], [350, 35], [450, 48], [550, 60], [700, 76], [850, 93], [1000, 110]],
-      nota: 'Clics totales desde cero (cada clic mueve unas 9 micras). Si tu guía usa "vueltas.número.clic", convierte a clics totales.'
+      id: 'comandante', nombre: 'Comandante C40 MK4', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      min: 0, max: 45, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [4, 7], espresso: [8, 12], aeropress: [13, 18], pourover: [20, 26], filtro: [25, 30], prensa: [28, 35] },
+      nota: 'Cierra la tuerca hasta el tope y abre los clics indicados. ¿Tienes el eje Red Clix? Elige "Comandante C40 + Red Clix": los números se duplican.'
     },
     {
-      id: 'k6', nombre: 'Kingrinder K6', marca: 'Kingrinder', tipo: 'manual', unidad: 'clics', fmt: 'int',
-      min: 0, max: 150, paso: 1, spread: 3, minUm: 150, confianza: 'baja',
-      puntos: [[250, 35], [350, 50], [450, 62], [550, 75], [700, 92], [850, 108], [1000, 125]],
-      nota: 'Clics totales desde cero.'
+      id: 'comandante-rc', nombre: 'Comandante C40 + Red Clix', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      min: 0, max: 90, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [8, 14], espresso: [16, 24], aeropress: [26, 36], pourover: [40, 52], filtro: [50, 60], prensa: [56, 70] },
+      nota: 'Eje Red Clix: cada clic mueve la mitad que el estándar, así que todo va al doble de clics. Ideal para afinar espresso.'
+    },
+    {
+      id: 'jxpro', nombre: '1Zpresso JX-Pro', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 40, cpn: 4,
+      min: 0, max: 200, paso: 1, minUm: 100, confianza: 'baja',
+      rangos: { turco: [20, 28], espresso: [36, 60], aeropress: [60, 88], pourover: [84, 112], filtro: [108, 128], prensa: [124, 156] },
+      nota: 'Ajuste superior: vuelta.número.clic (40 clics por vuelta, 4 por número, 12,5 micras por clic). 1.5.2 = 1 vuelta, número 5 y 2 clics = 62 clics desde cero. Tabla estimada: calibra con "Mi ajuste".'
+    },
+    {
+      id: 'kultra', nombre: '1Zpresso K-Ultra', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 100, cpn: 10,
+      min: 0, max: 200, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [15, 25], espresso: [25, 45], aeropress: [45, 70], pourover: [60, 85], filtro: [80, 95], prensa: [90, 110] },
+      nota: 'Ajuste externo: vuelta.número.clic (100 clics por vuelta, 10 por número, unas 20 micras por clic). 0.7.2 = número 7 y 2 clics = 72 clics desde cero.'
+    },
+    {
+      id: 'zp6', nombre: '1Zpresso ZP6 Special', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 90, cpn: 10, corto: true,
+      min: 0, max: 180, paso: 1, minUm: 300, confianza: 'media',
+      rangos: { turco: null, espresso: null, aeropress: [30, 45], pourover: [40, 55], filtro: [55, 65], prensa: [65, 80] },
+      nota: 'Pensado para filtrados: no muele para espresso. Se lee número.clic (4.5 = número 4 y 5 clics); 90 clics por vuelta, unas 22 micras por clic.'
+    },
+    {
+      id: 'k6', nombre: 'Kingrinder K6', marca: 'Kingrinder', tipo: 'manual', unidad: 'clics', fmt: 'clicsVuelta', cpr: 60,
+      min: 0, max: 240, paso: 1, minUm: 100, confianza: 'media',
+      rangos: { turco: [20, 30], espresso: [30, 45], aeropress: [50, 70], pourover: [75, 95], filtro: [90, 105], prensa: [100, 120] },
+      nota: 'Clics totales desde cero: 60 clics por vuelta, unas 16 micras por clic (90 clics = 1 vuelta + 30).'
     },
     {
       id: 'hario', nombre: 'Hario Skerton Pro / Mini Mill', marca: 'Hario', tipo: 'manual', unidad: 'clics', fmt: 'int',
-      min: 0, max: 20, paso: 1, spread: 1, minUm: 300, confianza: 'baja',
+      min: 0, max: 20, paso: 1, minUm: 300, confianza: 'baja',
       puntos: [[250, 1], [350, 2], [450, 4], [550, 6], [700, 8], [850, 11], [1000, 14]],
       nota: 'Aprieta la tuerca hasta que tope y afloja el número de clics indicado. No es ideal para espresso.'
     },
     {
-      id: 'encore', nombre: 'Baratza Encore / Virtuoso+', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
-      min: 1, max: 40, paso: 1, spread: 1, minUm: 400, confianza: 'media',
-      puntos: [[250, 3], [350, 8], [450, 12], [550, 16], [700, 21], [850, 27], [1000, 34]],
-      nota: 'Escala 1 a 40. No llega a molienda de espresso real.'
+      id: 'ode', nombre: 'Fellow Ode Gen 2', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'thirds',
+      min: 1, max: 11, paso: 1 / 3, minUm: 400, confianza: 'media',
+      rangos: { turco: null, espresso: null, aeropress: [3, 5], pourover: [4, 6], filtro: [6, 8], prensa: [8, 11] },
+      nota: 'Dial 1 a 11 con dos posiciones entre números (31 pasos). Solo para filtro e inmersión: no muele para espresso ni moka.'
     },
     {
-      id: 'ode', nombre: 'Fellow Ode Gen 2', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'thirds',
-      min: 1, max: 11, paso: 1 / 3, spread: 1 / 3, minUm: 400, confianza: 'baja',
-      puntos: [[400, 1.67], [450, 2.67], [550, 4], [700, 5.67], [850, 7.67], [1000, 9.67]],
-      nota: 'Dial 1 a 11 con tres posiciones entre números. Está pensado para filtro y prensa, no para espresso.'
+      id: 'opus', nombre: 'Fellow Opus', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'quarters',
+      min: 1, max: 11, paso: 0.25, minUm: 200, confianza: 'media',
+      rangos: { turco: null, espresso: [1, 2.5], aeropress: [2.5, 4], pourover: [4, 6], filtro: [6, 7.5], prensa: [8.5, 11] },
+      nota: 'Dial 1 a 11 con tres marcas entre números (41 pasos). Deja el anillo interno de ajuste fino en 0. En tuestes oscuros usa la parte alta del rango.'
+    },
+    {
+      id: 'encore-esp', nombre: 'Baratza Encore ESP', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
+      min: 1, max: 40, paso: 1, minUm: 200, confianza: 'media',
+      rangos: { turco: null, espresso: [1, 20], aeropress: [18, 24], pourover: [24, 30], filtro: [29, 34], prensa: [33, 40] },
+      nota: 'Las posiciones 1 a 20 son microajustes para espresso; de 21 a 40 los pasos son más grandes, para filtro y prensa.'
+    },
+    {
+      id: 'encore', nombre: 'Baratza Encore (clásico) / Virtuoso+', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
+      min: 1, max: 40, paso: 1, minUm: 400, confianza: 'media',
+      puntos: [[250, 3], [350, 8], [450, 12], [550, 16], [700, 21], [850, 27], [1000, 34]],
+      nota: 'Escala 1 a 40. No llega a molienda de espresso real (para eso existe la Encore ESP).'
     },
     {
       id: 'wilfa', nombre: 'Wilfa Svart Aroma', marca: 'Wilfa', tipo: 'electrico', unidad: 'dial', fmt: 'dec',
-      min: 1, max: 5, paso: 0.25, spread: 0.25, minUm: 400, confianza: 'baja',
+      min: 1, max: 5, paso: 0.25, minUm: 400, confianza: 'baja',
       puntos: [[400, 1.5], [450, 2], [550, 2.75], [700, 3.5], [850, 4.25], [1000, 5]],
       nota: 'Dial 1 a 5. Pensado para filtro, no para espresso.'
     },
     {
       id: 'niche', nombre: 'Niche Zero', marca: 'Niche', tipo: 'electrico', unidad: 'dial', fmt: 'int',
-      min: 0, max: 50, paso: 1, spread: 1, minUm: 150, confianza: 'media',
+      min: 0, max: 50, paso: 1, minUm: 150, confianza: 'media',
       puntos: [[250, 12], [350, 17], [450, 22], [550, 27], [700, 33], [850, 39], [1000, 46]],
       nota: 'Dial 0 a 50. Va de espresso a prensa francesa.'
     },
     {
       id: 'breville', nombre: 'Breville Smart Grinder Pro', marca: 'Breville', tipo: 'electrico', unidad: 'posición', fmt: 'int',
-      min: 1, max: 60, paso: 1, spread: 2, minUm: 200, confianza: 'baja',
+      min: 1, max: 60, paso: 1, minUm: 200, confianza: 'baja',
       puntos: [[250, 8], [350, 18], [450, 26], [550, 32], [700, 38], [850, 45], [1000, 53]],
       nota: 'Posiciones 1 a 60 (el anillo exterior). Mantén el ajuste interno de fábrica.'
     },
     {
       id: 'generico', nombre: 'Otro molino (escala 1 a 10)', marca: 'Genérico', tipo: 'otro', unidad: 'escala', fmt: 'dec',
-      min: 1, max: 10, paso: 0.5, spread: 0.5, minUm: 150, confianza: 'baja',
+      min: 1, max: 10, paso: 0.5, minUm: 150, confianza: 'baja',
       puntos: [[250, 1], [350, 2], [450, 3.5], [550, 4.5], [700, 6], [850, 7.5], [1000, 9]],
       nota: 'Escala genérica: 1 es muy fino y 10 muy grueso. Calibra con tu molino y usa "Mi ajuste" en Equipo.'
     }
   ];
 
+  /* Deriva la tabla de interpolación de los rangos reales: centro del rango ↔ centro de la categoría */
+  C.GRINDERS.forEach((g) => {
+    if (!g.rangos) return;
+    g.puntos = C.GRIND_CATS.filter((c) => g.rangos[c.id]).map((c) => [c.um, (g.rangos[c.id][0] + g.rangos[c.id][1]) / 2]);
+  });
+
   /* ---------- Métodos de extracción ----------
      dosis: mínimo, máximo, paso y valor por defecto en gramos de café. */
   C.METHODS = [
     {
-      id: 'v60', nombre: 'Hario V60', tag: 'V60', familia: 'Filtro', desc: 'Taza limpia y brillante. Tú controlas el vertido.',
+      id: 'v60', cat: 'pourover', nombre: 'Hario V60', tag: 'V60', familia: 'Filtro', desc: 'Taza limpia y brillante. Tú controlas el vertido.',
       dosis: { def: 15, min: 6, max: 40, paso: 1, presets: [12, 15, 20, 30] },
       aguaLabel: 'Agua', equipo: 'V60, filtro de papel, balanza, jarra de cuello de ganso'
     },
     {
-      id: 'kalita', nombre: 'Kalita Wave', tag: 'Kalita', familia: 'Filtro', desc: 'Fondo plano: más parejo y perdona errores de vertido.',
+      id: 'kalita', cat: 'pourover', nombre: 'Kalita Wave', tag: 'Kalita', familia: 'Filtro', desc: 'Fondo plano: más parejo y perdona errores de vertido.',
       dosis: { def: 20, min: 8, max: 40, paso: 1, presets: [15, 20, 30] },
       aguaLabel: 'Agua', equipo: 'Kalita Wave 155 o 185, filtro de papel, balanza'
     },
     {
-      id: 'chemex', nombre: 'Chemex', tag: 'Chemex', familia: 'Filtro', desc: 'Filtro grueso: taza muy limpia y de cuerpo ligero.',
+      id: 'chemex', cat: 'filtro', nombre: 'Chemex', tag: 'Chemex', familia: 'Filtro', desc: 'Filtro grueso: taza muy limpia y de cuerpo ligero.',
       dosis: { def: 30, min: 15, max: 70, paso: 1, presets: [20, 30, 42, 56] },
       aguaLabel: 'Agua', equipo: 'Chemex, filtro Chemex, balanza'
     },
     {
-      id: 'aeropress', nombre: 'AeroPress', tag: 'AeroPress', familia: 'Inmersión + presión', desc: 'Rápida, versátil y difícil de arruinar.',
+      id: 'aeropress', cat: 'aeropress', nombre: 'AeroPress', tag: 'AeroPress', familia: 'Inmersión + presión', desc: 'Rápida, versátil y difícil de arruinar.',
       dosis: { def: 15, min: 8, max: 30, paso: 1, presets: [11, 15, 18] },
       aguaLabel: 'Agua', equipo: 'AeroPress, filtro de papel, balanza'
     },
     {
-      id: 'french', nombre: 'Prensa francesa', tag: 'Prensa', familia: 'Inmersión', desc: 'Cuerpo pleno y sabor redondo. Muy fácil.',
+      id: 'french', cat: 'prensa', nombre: 'Prensa francesa', tag: 'Prensa', familia: 'Inmersión', desc: 'Cuerpo pleno y sabor redondo. Muy fácil.',
       dosis: { def: 30, min: 10, max: 70, paso: 1, presets: [15, 30, 45, 60] },
       aguaLabel: 'Agua', equipo: 'Prensa francesa, balanza'
     },
     {
-      id: 'clever', nombre: 'Clever Dripper', tag: 'Clever', familia: 'Inmersión + filtro', desc: 'Infusión completa y drenaje limpio, sin técnica de vertido.',
+      id: 'clever', cat: 'pourover', nombre: 'Clever Dripper', tag: 'Clever', familia: 'Inmersión + filtro', desc: 'Infusión completa y drenaje limpio, sin técnica de vertido.',
       dosis: { def: 20, min: 8, max: 40, paso: 1, presets: [15, 20, 25] },
       aguaLabel: 'Agua', equipo: 'Clever Dripper, filtro de papel, balanza'
     },
     {
-      id: 'moka', nombre: 'Moka italiana', tag: 'Moka', familia: 'Presión de vapor', desc: 'Café intenso estilo espresso casero, sin máquina.',
+      id: 'switch', cat: 'pourover', nombre: 'Hario Switch', tag: 'Switch', familia: 'Inmersión + filtro', desc: 'V60 con válvula: combina vertidos e inmersión en la misma preparación.',
+      dosis: { def: 20, min: 8, max: 40, paso: 1, presets: [15, 20, 25] },
+      aguaLabel: 'Agua', equipo: 'Hario Switch 02, filtro V60, balanza, hervidor'
+    },
+    {
+      id: 'moka', cat: 'aeropress', nombre: 'Moka italiana', tag: 'Moka', familia: 'Presión de vapor', desc: 'Café intenso estilo espresso casero, sin máquina.',
       dosis: { def: 15, min: 5, max: 40, paso: 1, presets: [7, 15, 22, 30] },
       aguaLabel: 'Agua en la base', equipo: 'Moka (ajusta el café al tamaño de tu cafetera)'
     },
     {
-      id: 'espresso', nombre: 'Espresso', tag: 'Espresso', familia: 'Presión', desc: 'Concentrado e intenso. Requiere máquina.',
+      id: 'espresso', cat: 'espresso', nombre: 'Espresso', tag: 'Espresso', familia: 'Presión', desc: 'Concentrado e intenso. Requiere máquina.',
       dosis: { def: 18, min: 7, max: 25, paso: 0.5, presets: [16, 18, 20] },
       aguaLabel: 'Salida en taza', equipo: 'Máquina de espresso, balanza de precisión, portafiltro'
     },
     {
-      id: 'coldbrew', nombre: 'Cold brew', tag: 'Cold brew', familia: 'Inmersión en frío', desc: 'Suave, dulce y baja en acidez. Se prepara con horas de anticipación.',
+      id: 'coldbrew', cat: 'prensa', nombre: 'Cold brew', tag: 'Cold brew', familia: 'Inmersión en frío', desc: 'Suave, dulce y baja en acidez. Se prepara con horas de anticipación.',
       dosis: { def: 75, min: 20, max: 200, paso: 5, presets: [50, 75, 100, 150] },
       aguaLabel: 'Agua fría', equipo: 'Jarra o frasco con filtro, filtro de papel opcional'
     }
@@ -176,6 +243,9 @@
     kasuya: { txt: 'Tetsu Kasuya · Método 4:6 (World Brewers Cup 2016)', url: 'https://honestcoffeeguide.com/brew-recipes/tetsu-kasuya-4-6-method/' },
     hoffmannAP: { txt: 'James Hoffmann · The Ultimate AeroPress Technique', url: 'https://www.youtube.com/watch?v=j6VfAYfXzVk' },
     hoffmannFP: { txt: 'James Hoffmann · The Ultimate French Press Technique', url: 'https://www.youtube.com/watch?v=st571DYYTR8' },
+    hedrick: { txt: 'Lance Hedrick · técnica 1-2-1 (recopilada por LAMOSE)', url: 'https://www.lamose.com/blogs/recipes/lance-hedricks-pour-over-masterclass-v60-technique' },
+    kasuyaSwitch: { txt: 'Tetsu Kasuya · "Devil\'s Recipe" para Hario Switch (vía Outpost Coffee)', url: 'https://outpostcoffee.com/blogs/brew-at-home/tetsu-kasuyas-hario-switch-recipe-for-perfect-coffee' },
+    gagne: { txt: 'Jonathan Gagné · Reaching fuller flavor profiles with the AeroPress (Coffee ad Astra)', url: 'https://coffeeadastra.com/2021/09/07/reaching-fuller-flavor-profiles-with-the-aeropress/' },
     starbucks: { txt: 'Instructivo de la jarra Starbucks', url: '' }
   };
 
@@ -289,6 +359,36 @@
       fuente: { txt: 'Adaptación propia de tu bitácora original', url: '' }
     },
 
+    {
+      id: 'v60-hedrick-121', metodo: 'v60', nombre: 'V60 1-2-1', autor: 'Lance Hedrick', tipo: 'Receta publicada', popular: true,
+      desc: 'Bloom corto e intenso y tres vertidos chico-grande-chico. Molienda algo más gruesa que lo habitual.',
+      dosis: 20, ratio: 15, temp: 94, grind: 600, fin: 170,
+      steps: [
+        pour(0, 0.1333, 10, 'Bloom: el doble del peso del café'),
+        stir(10, 'Remueve 3 a 5 veces y gira el V60 para empapar todo'),
+        pour(45, 0.4, 30, 'Primer vertido en espiral constante'),
+        pour(75, 0.8667, 45, 'Segundo vertido, el más grande: espera a ver la cama y sube en espiral'),
+        pour(120, 1, 15, 'Vertido final al centro para aplanar la cama'),
+        end(170, 'El drenaje termina entre 2:45 y 3:00')
+      ],
+      tips: ['El vertido del medio es el más grande: de ahí el nombre 1-2-1.', 'Tueste claro: 95 a 96 °C. Medio: 93 a 94 °C. Oscuro: 91 a 93 °C.', 'Si queda astringente, muele más grueso o baja 1 a 2 °C.'],
+      fuente: SRC.hedrick
+    },
+    {
+      id: 'v60-japones-helado', metodo: 'v60', nombre: 'V60 japonés helado', autor: 'Técnica japonesa', tipo: 'Técnica clásica', popular: true,
+      desc: 'Café de filtro preparado directo sobre hielo: el 40 % del agua de la receta va como hielo en la jarra.',
+      dosis: 20, ratio: 15, hielo: 0.4, temp: 95, grind: 500, fin: 150,
+      steps: [
+        pour(0, 0.25, 10, 'Bloom: moja todo el café'),
+        swirl(10, 'Gira el V60 para empapar todos los grumos'),
+        pour(45, 0.6, 20, 'Vertido en espiral'),
+        pour(75, 1, 20, 'Hasta el total de agua caliente'),
+        swirl(100, 'Giro suave final para aplanar la cama'),
+        end(150, 'Drena sobre el hielo: revuelve hasta que se derrita casi todo')
+      ],
+      tips: ['El hielo es parte del agua de la receta, por eso el café caliente sale más concentrado.', 'Muele un poco más fino que en tu V60 caliente: hay menos agua para extraer.'],
+      fuente: { txt: 'Técnica japonesa de café helado (flash brew), proporciones habituales', url: '' }
+    },
     /* ===== Kalita ===== */
     {
       id: 'kalita-base', metodo: 'kalita', nombre: 'Kalita Wave estándar', autor: 'Receta base', tipo: 'Receta clásica', popular: true,
@@ -326,7 +426,7 @@
     {
       id: 'aeropress-hoffmann', metodo: 'aeropress', nombre: 'Ultimate AeroPress', autor: 'James Hoffmann', tipo: 'Receta publicada', popular: true,
       desc: 'Invertida, agua hirviendo y 2 minutos de inmersión. Taza limpia y dulce.',
-      dosis: 11, ratio: 200 / 11, temp: 100, grind: 480, fin: 150,
+      dosis: 11, ratio: 200 / 11, temp: 100, grind: 450, fin: 150,
       steps: [
         wait(0, 'Prepara la AeroPress invertida con el café dentro', 0),
         pour(5, 1, 15, 'Vierte toda el agua de una vez'),
@@ -342,7 +442,7 @@
     {
       id: 'aeropress-invertida', metodo: 'aeropress', nombre: 'AeroPress invertida estándar', autor: 'Receta base', tipo: 'Receta clásica', popular: false,
       desc: 'La forma clásica: 1:30 de inmersión y presión suave. Rápida y confiable.',
-      dosis: 15, ratio: 15, temp: 88, grind: 480, fin: 120,
+      dosis: 15, ratio: 15, temp: 88, grind: 450, fin: 120,
       steps: [
         pour(0, 1, 15, 'Vierte toda el agua sobre el café'),
         stir(15, 'Remueve unos 10 segundos'),
@@ -355,6 +455,21 @@
       fuente: { txt: 'Receta base común, adaptada', url: '' }
     },
 
+    {
+      id: 'aeropress-gagne', metodo: 'aeropress', nombre: 'AeroPress de 10 minutos', autor: 'Jonathan Gagné', tipo: 'Receta publicada', popular: true,
+      desc: 'Inmersión larga a 100 °C con filtro seco: taza con cuerpo y sabor muy completo.',
+      dosis: 18, ratio: 260 / 18, temp: 100, grind: 400, fin: 615,
+      steps: [
+        pour(0, 1, 20, 'Llena la cámara (filtro de papel SECO, sin enjuagar)'),
+        stir(20, 'Remueve de adelante hacia atrás desde el fondo, no en círculos'),
+        wait(35, 'Pon el émbolo unos milímetros, saca la AeroPress de la balanza y gírala para nivelar la cama'),
+        swirl(300, 'Gira la AeroPress con decisión'),
+        press(540, 75, 'Presiona suave: suele tardar algo más de un minuto'),
+        end(615, 'Lista: sabor completo, con cuerpo de café de filtro')
+      ],
+      tips: ['Gagné usa una tapa Fellow Prismo para que gotee menos; con la tapa normal también funciona.', 'Pon un poco más de agua de la indicada: algo gotea durante la inmersión.'],
+      fuente: SRC.gagne
+    },
     /* ===== Prensa francesa ===== */
     {
       id: 'french-hoffmann', metodo: 'french', nombre: 'Ultimate French Press', autor: 'James Hoffmann', tipo: 'Receta publicada', popular: true,
@@ -401,6 +516,22 @@
       fuente: { txt: 'Receta base común, adaptada', url: '' }
     },
 
+    /* ===== Hario Switch ===== */
+    {
+      id: 'switch-kasuya-devil', metodo: 'switch', nombre: 'Receta del diablo', autor: 'Tetsu Kasuya', tipo: 'Receta publicada', popular: true,
+      desc: 'Dos vertidos calientes con la válvula abierta e inmersión a 70 °C con la válvula cerrada.',
+      dosis: 20, ratio: 14, temp: 93, grind: 500, fin: 180,
+      steps: [
+        pour(0, 0.2143, 10, 'Switch ABIERTO: primer vertido, moja todo parejo'),
+        pour(30, 0.4286, 10, 'Switch abierto: segundo vertido igual al primero'),
+        wait(60, 'Mientras drena, agrega agua fría al hervidor hasta bajar a 70 °C'),
+        pour(75, 1, 15, 'CIERRA el Switch y vierte el resto con el agua a 70 °C'),
+        wait(120, 'ABRE el Switch y deja drenar'),
+        end(180, 'Todo el proceso debería tomar cerca de 3:00')
+      ],
+      tips: ['Los dos primeros vertidos van a 90 a 95 °C; la inmersión, a 70 °C.', 'Muele un poco más fino que para un V60 normal y ajusta para terminar cerca de 3:00.'],
+      fuente: SRC.kasuyaSwitch
+    },
     /* ===== Moka ===== */
     {
       id: 'moka-base', metodo: 'moka', nombre: 'Moka con agua caliente', autor: 'Receta base', tipo: 'Receta clásica', popular: true,

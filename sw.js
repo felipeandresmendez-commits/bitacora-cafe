@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para que funcione sin internet. Sube VERSION al publicar cambios. */
-const VERSION = 'bitacora-cafe-v3';
+const VERSION = 'bitacora-cafe-v4';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/data.js', 'js/engine.js', 'js/schema.js', 'js/store.js', 'js/ui.js', 'js/view-recetas.js', 'js/view-preparar.js',

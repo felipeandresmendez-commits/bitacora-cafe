@@ -172,6 +172,7 @@
     desc: opt(str(400), ''),
     dosis: num(0.5, 500),
     ratio: num(1, 30),
+    hielo: opt(num(0, 0.6), 0),
     temp: nullable(num(50, 100)),
     grind: num(50, 3000),
     fin: num(0, T_MAX),
@@ -209,6 +210,7 @@
     grinderNombre: str(80, 1),
     dosis: num(0.5, 500),
     agua: num(0, 20000),
+    hielo: opt(num(0, 20000), 0),
     temp: nullable(num(0, 100)),
     um: opt(num(0, 5000)),
     settingMain: str(20, 1),
@@ -243,6 +245,7 @@
 
   const byId = { uniqueBy: (x) => x.id };
   const stateShape = obj({
+    v: opt(num(1, 99, true)),
     settings: opt(settings),
     session: opt(session),
     beans: opt(arr(bean, 300, byId)),

@@ -10,7 +10,7 @@
     recetaId: r.rec.id, nombre: r.rec.nombre, metodo: r.rec.metodo, autor: r.rec.autor || '',
     beanId: r.bean ? r.bean.id : '', beanNombre: r.bean ? r.bean.nombre : '', color: r.bean ? r.bean.color : null,
     grinderId: r.grinder.id, grinderNombre: r.grinder.nombre,
-    dosis: r.dosis, agua: r.agua, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
+    dosis: r.dosis, agua: r.agua, hielo: r.hielo || 0, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
     tune: r.tune.id, total: r.total, largo: r.largo, unit: r.rec.metodo === 'coldbrew' ? 'ml' : 'g',
     pasos: r.pasos.map((p) => ({ kind: p.kind, t: p.t, dur: p.dur, titulo: p.titulo, detalle: p.detalle, total: p.total, prevTotal: p.prevTotal, agua: p.agua, text: p.text }))
   });
@@ -272,7 +272,7 @@
 
   /* Resumen de una instantánea: "15 g · 250 g · 95 °C · 16 clics" */
   C.resumenSnap = (s) =>
-    num(s.dosis, 1) + ' g · ' + s.agua + ' ' + s.unit + (s.temp != null ? ' · ' + s.temp + ' °C' : '') + ' · ' + s.settingMain + ' ' + s.unidad;
+    num(s.dosis, 1) + ' g · ' + s.agua + ' ' + s.unit + (s.hielo ? ' + ' + s.hielo + ' g hielo' : '') + (s.temp != null ? ' · ' + s.temp + ' °C' : '') + ' · ' + s.settingMain + ' ' + s.unidad;
 
   /* ---------- Registro en bitácora ---------- */
   const TAGS = [
@@ -306,7 +306,7 @@
           const n = C.notch(g, snap.um);
           const dir = first[2];
           const txt = dir < 0 ? 'Prueba más fino' : 'Prueba más grueso';
-          box.innerHTML = '<div class="callout" style="margin-top:8px">' + txt + ': ' + num(n, 2) + ' ' + (g.unidad === 'clics' ? 'clics' : 'puntos') + ' en tu ' + esc(g.nombre) + '. <button type="button" class="link-btn" data-apply="' + dir * n + '">Aplicar a mi molino</button></div>';
+          box.innerHTML = '<div class="callout" style="margin-top:8px">' + txt + ': ' + num(n, 2) + ' ' + (C.unitBase(g) === 'clics' ? 'clics' : 'puntos') + ' en tu ' + esc(g.nombre) + '. <button type="button" class="link-btn" data-apply="' + dir * n + '">Aplicar a mi molino</button></div>';
         };
         el.addEventListener('click', (e) => {
           const star = e.target.closest('[data-star]');

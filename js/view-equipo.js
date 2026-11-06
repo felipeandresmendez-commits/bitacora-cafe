@@ -82,11 +82,12 @@
     const g = C.grinder(st.settings.grinder);
     const off0 = st.settings.offsets[g.id] || 0;
     const base = C.settingFor(g, 550, 0).value;
+    const sugerido = C.fmtSetting(g, base);
     let body = '<div class="stack">' +
       '<p>Si ya sabes qué ajuste te funciona en tu <b>' + esc(g.nombre) + '</b>, díselo a la app y corregirá <b>todas</b> las moliendas de golpe.</p>' +
       '<div class="field"><label for="cal-v">Mi ajuste habitual para filtro (molienda media, como sal de mesa)</label>' +
-      '<div class="dose-row"><div class="stepper"><button type="button" data-cal="-1" aria-label="Menos">−</button><input id="cal-v" type="number" inputmode="decimal" step="' + g.paso + '" value="' + C.num(base + off0, 2) + '"><button type="button" data-cal="1" aria-label="Más">+</button></div><span class="unit hint">' + esc(g.unidad) + '</span></div>' +
-      '<span class="hint">Sin ajuste, la app sugiere <b>' + C.fmtSetting(g, base).main + '</b>.</span></div></div>';
+      '<div class="dose-row"><div class="stepper"><button type="button" data-cal="-1" aria-label="Menos">−</button><input id="cal-v" type="number" inputmode="decimal" step="' + g.paso + '" value="' + C.num(base + off0, 2) + '"><button type="button" data-cal="1" aria-label="Más">+</button></div><span class="unit hint">' + esc(C.unitBase(g)) + '</span></div>' +
+      '<span class="hint">Sin ajuste, la app sugiere <b>' + esc(sugerido.main) + '</b>' + (sugerido.extra ? ' (' + esc(sugerido.extra) + ')' : '') + '.</span></div></div>';
     C.sheet.open({
       title: 'Mi ajuste', body,
       foot: '<button class="btn ghost" data-reset>Restablecer</button><button class="btn" data-ok>Guardar</button>',
@@ -109,11 +110,15 @@
   }
 
   /* ---------- Vista ---------- */
+  /* Guía por método: rango real del molino en sus unidades (con tu ajuste personal aplicado) */
   function chuleta(g, off) {
-    return '<div class="ajustes">' + C.GRIND_LEVELS.map((l) => {
-      const v = C.settingFor(g, l.um, off);
-      const f = C.fmtSetting(g, v.value);
-      return '<div style="grid-template-columns:1fr auto"><span><b>' + esc(l.nombre) + '</b> <span class="hint">· ' + esc(l.desc.toLowerCase()) + (v.tooFine ? ' · poco recomendable' : '') + '</span></span><span class="mono"><b>' + esc(f.main) + '</b>' + (f.extra ? ' <span class="hint">' + esc(f.extra) + '</span>' : '') + '</span></div>';
+    return '<div class="ajustes">' + C.GRIND_CATS.map((cat) => {
+      const r = C.grinderRange(g, cat.id);
+      const val = r
+        ? r.map((v) => C.fmtSetting(g, Math.min(g.max, Math.max(g.min, Math.round((v + off) / g.paso) * g.paso))).main).join(' – ')
+        : '';
+      return '<div style="grid-template-columns:minmax(0,1fr) auto"><span><b>' + esc(cat.nombre) + '</b> <span class="hint">· ' + cat.lo + '–' + cat.hi + ' µm</span></span>' +
+        (r ? '<span class="mono"><b>' + esc(val) + '</b></span>' : '<span class="hint">No recomendado</span>') + '</div>';
     }).join('') + '</div>';
   }
 
@@ -130,9 +135,9 @@
 
       '<section><div class="sec-head"><h3>Molino</h3></div><div class="stack-s">' +
       '<button class="row-btn" data-act="grinder"><div class="r-body"><span class="r-k">Molino principal</span><span class="r-v">' + esc(g.nombre) + '</span><span class="r-s">' + esc(g.unidad) + ' · ' + (g.confianza === 'media' ? 'tabla razonable' : 'tabla aproximada, calibra') + '</span></div><span class="chev" aria-hidden="true">›</span></button>' +
-      '<button class="row-btn" data-act="calibrar"><div class="r-body"><span class="r-k">Mi ajuste</span><span class="r-v">' + (off ? (off > 0 ? '+' : '') + num(off, 2) + ' ' + esc(g.unidad) + ' sobre la tabla' : 'Sin calibrar') + '</span><span class="r-s">Corrige las moliendas según lo que a ti te funciona</span></div><span class="chev" aria-hidden="true">›</span></button>' +
+      '<button class="row-btn" data-act="calibrar"><div class="r-body"><span class="r-k">Mi ajuste</span><span class="r-v">' + (off ? (off > 0 ? '+' : '') + num(off, 2) + ' ' + esc(C.unitBase(g)) + ' sobre la tabla' : 'Sin calibrar') + '</span><span class="r-s">Corrige las moliendas según lo que a ti te funciona</span></div><span class="chev" aria-hidden="true">›</span></button>' +
       '<p class="hint">' + esc(g.nota) + '</p>' +
-      '<div><div class="label" style="margin-bottom:6px">Chuleta de tu molino</div>' + chuleta(g, off) + '</div></div></section>' +
+      '<div><div class="label" style="margin-bottom:6px">Rangos de tu molino por método (' + esc(g.unidad) + ')</div>' + chuleta(g, off) + '</div></div></section>' +
 
       '<section><div class="sec-head"><h3>Mis cafés</h3><button class="btn sm soft" data-act="bean-new">+ Agregar</button></div><div class="cards-grid stack-s">' +
       (st.beans.length ? st.beans.map((b) => {
@@ -166,12 +171,7 @@
     const a = t.dataset.act;
     if (a === 'grinder') {
       const sel = st.settings.grinder;
-      let body = '';
-      [['manual', 'Manuales'], ['electrico', 'Eléctricos'], ['otro', 'Otros']].forEach(([tp, n]) => {
-        const list = C.GRINDERS.filter((g) => g.tipo === tp);
-        body += '<div class="group-title">' + n + '</div><div class="stack-s">' + list.map((g) => '<button class="opt" data-id="' + g.id + '" aria-pressed="' + (g.id === sel) + '"><span class="opt-name">' + esc(g.nombre) + '</span><div class="opt-sub">' + esc(g.unidad) + ' · tabla ' + (g.confianza === 'media' ? 'razonable' : 'aproximada') + '</div></button>').join('') + '</div>';
-      });
-      C.sheet.open({ title: 'Elige tu molino', body, onMount(s) { s.el.addEventListener('click', (ev) => { const b = ev.target.closest('.opt[data-id]'); if (!b) return; st.settings.grinder = b.dataset.id; C.store.save(); s.close(); render(); }); } });
+      C.sheet.open({ title: 'Elige tu molino', body: C.grinderPickerHtml(sel), onMount(s) { s.el.addEventListener('click', (ev) => { const b = ev.target.closest('.opt[data-id]'); if (!b) return; st.settings.grinder = b.dataset.id; C.store.save(); s.close(); render(); }); } });
     } else if (a === 'calibrar') calibrar();
     else if (a === 'bean-new') C.editBean(null, () => render());
     else if (a === 'bean') C.editBean(t.dataset.id, () => render());

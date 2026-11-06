@@ -2,6 +2,25 @@
 export default [
   { ignores: ['.claude/**', '.impeccable/**', 'assets/**'] },
   {
+    files: ['tests/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly', module: 'writable', process: 'readonly', __dirname: 'readonly', console: 'readonly',
+        setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly', URL: 'readonly',
+        // Código que corre dentro del navegador vía page.evaluate (pruebas de UI)
+        window: 'readonly', document: 'readonly', location: 'readonly', localStorage: 'readonly', innerWidth: 'readonly', getComputedStyle: 'readonly'
+      }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
+      'no-redeclare': 'error',
+      'eqeqeq': ['error', 'smart']
+    }
+  },
+  {
     files: ['js/**/*.js', 'sw.js'],
     languageOptions: {
       ecmaVersion: 2022,

@@ -174,13 +174,16 @@
       metodo: base.metodo,
       dosis: dosisBase,
       ratio: Math.round(base.ratio * 100) / 100,
+      hielo: base.hielo > 0 ? base.hielo : 0,
       temp: base.temp,
       grind: base.grind,
       tips: (base.tips || []).join('\n'),
       desc: id ? base.desc : (o.from ? 'Basada en ' + base.nombre + (base.autor ? ' de ' + base.autor : '') + '.' : ''),
       steps: []
     };
-    const water0 = () => Math.round(m.dosis * m.ratio);
+    /* Agua que se vierte (la caliente): con hielo, una parte del agua total va como hielo en la jarra */
+    const hotWater = () => Math.round(m.dosis * m.ratio) - Math.round(m.dosis * m.ratio * m.hielo);
+    const water0 = hotWater;
     /* Los vertidos se editan en gramos acumulados, calculados con la dosis y relación de partida */
     const w0 = water0();
     m.steps = base.steps.map((s) => ({
@@ -231,9 +234,10 @@
       onMount(s) {
         const el = s.el;
         const total = () => {
-          const w = Math.round(m.dosis * m.ratio);
+          const w = hotWater();
           const u = m.metodo === 'coldbrew' ? 'ml' : 'g';
-          C.$('#f-total', el).innerHTML = 'Agua total: <b>' + w + ' ' + u + '</b> con ' + num(m.dosis, 1) + ' g de café (1:' + num(m.ratio, 1) + ')';
+          const ice = Math.round(m.dosis * m.ratio) - w;
+          C.$('#f-total', el).innerHTML = (ice ? 'Agua caliente: <b>' + w + ' ' + u + '</b> + ' + ice + ' g de hielo' : 'Agua total: <b>' + w + ' ' + u + '</b>') + ' con ' + num(m.dosis, 1) + ' g de café (1:' + num(m.ratio, 1) + ')';
           return w;
         };
         total();
@@ -243,8 +247,8 @@
         el.addEventListener('input', (e) => {
           const t = e.target;
           if (t.id === 'f-nombre') m.nombre = t.value;
-          else if (t.id === 'f-dosis') { const v = parseFloat(t.value); if (v > 0) { const old = Math.round(m.dosis * m.ratio); m.dosis = v; scaleSteps(old); total(); } }
-          else if (t.id === 'f-ratio') { const v = parseFloat(t.value); if (v > 0) { const old = Math.round(m.dosis * m.ratio); m.ratio = v; scaleSteps(old); total(); } }
+          else if (t.id === 'f-dosis') { const v = parseFloat(t.value); if (v > 0) { const old = hotWater(); m.dosis = v; scaleSteps(old); total(); } }
+          else if (t.id === 'f-ratio') { const v = parseFloat(t.value); if (v > 0) { const old = hotWater(); m.ratio = v; scaleSteps(old); total(); } }
           else if (t.id === 'f-temp') m.temp = parseInt(t.value, 10) || 0;
           else if (t.id === 'f-desc') m.desc = t.value;
           else if (t.id === 'f-tips') m.tips = t.value;
@@ -258,7 +262,7 @@
         });
         /* Si cambian dosis o relación, los vertidos se escalan para conservar su porcentaje */
         function scaleSteps(oldWater) {
-          const nw = Math.round(m.dosis * m.ratio);
+          const nw = hotWater();
           if (!oldWater) return;
           m.steps.forEach((s) => { if (s.kind === 'pour') s.g = Math.round((s.g / oldWater) * nw); });
           C.$$('.step-row', el).forEach((row) => {
@@ -316,7 +320,7 @@
 
         function save() {
           const errs = [];
-          const water = Math.round(m.dosis * m.ratio);
+          const water = hotWater();
           if (!m.nombre.trim()) errs.push('Ponle un nombre a la receta.');
           if (!(m.dosis > 0)) errs.push('La cantidad de café debe ser mayor que 0.');
           if (!(m.ratio >= 1)) errs.push('La relación debe ser 1:1 o mayor.');
@@ -352,7 +356,7 @@
           try {
             rec = C.schema.recipe({
               id: id || C.uid(), custom: true, metodo: m.metodo, nombre: m.nombre.trim(), autor: 'Mía', tipo: 'Mi receta', popular: false,
-              desc: m.desc.trim(), dosis: m.dosis, ratio: m.ratio, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
+              desc: m.desc.trim(), dosis: m.dosis, ratio: m.ratio, hielo: m.hielo, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
               steps, tips: m.tips.split('\n').map((x) => x.trim()).filter(Boolean), fuente: null
             });
           } catch (err) {

@@ -17,11 +17,18 @@ Reglas de producción para trabajar en este repositorio. Son **obligatorias**: s
 | `js/data.js` | Catálogo: molinos, métodos, recetas, cafés de ejemplo |
 | `js/engine.js` | Cálculo de molienda/temperatura/pasos, `C.esc` |
 | `js/store.js` | Estado, carga, `sanitize()`, export/import de respaldo |
+| `js/schema.js` | Esquemas estrictos (`C.schema`) para importar, cargar y guardar |
 | `js/ui.js` | Hojas modales, toasts, confirmaciones, íconos, gráfico, `resizeImage` |
 | `js/view-*.js` | Vistas Preparar, Recetas, Bitácora, Equipo |
 | `js/cronometro.js` | Modo preparación (temporizador) y registro |
 
 Convenciones: código y textos de UI en **español**; no introducir dependencias, bundlers ni frameworks sin aprobación explícita. Si agregas un archivo que la app necesita offline, añádelo a `CORE` en `sw.js` y **sube `VERSION`** en cada publicación.
+
+### Catálogo de molinos y recetas (`js/data.js`)
+- **Nunca borrar ni renombrar el `id` de un molino, método o receta**: los usan los datos guardados (molino elegido, calibración, bitácora) y el esquema los valida contra la lista.
+- Molinos nuevos: definir `rangos` por categoría (`C.GRIND_CATS`) en la **unidad real** que cuenta el barista; la curva (`puntos`) se deriva sola. Indicar `confianza: 'baja'` si no hay tabla del fabricante o guías coincidentes, y decirlo en la `nota`.
+- Cambiar la tabla de un molino existente altera lo que significa "Mi ajuste": sube `DATA_V` en `js/store.js` y agrega su valor anterior a 550 µm en la migración, para conservar el ajuste real del usuario.
+- Recetas nuevas: fuente verificable (`https://`) o marcarla como técnica genérica sin atribuirla a una persona; pasos con el formato del motor (`pour/swirl/stir/wait/press/end`, `to` acumulado de 0 a 1, terminar en `end` = `fin`). `tests/catalog.test.js` lo verifica.
 
 ---
 
@@ -111,6 +118,13 @@ node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
 node -e "const s=require('fs').readFileSync('sw.js','utf8');const l=[...s.matchAll(/'([^']+\.(?:html|js|css|svg|png|jpg|webmanifest))'/g)].map(m=>m[1]);const miss=l.filter(f=>!require('fs').existsSync(f));if(miss.length){console.error('Faltan:',miss);process.exit(1)}"
 
 # 5. Búsqueda de secretos (sección 1.1) — debe salir vacía
+
+# 6. Pruebas de esquema y catálogo (receta × molino × perfil × tueste)
+node tests/schema.test.js && node tests/catalog.test.js
+
+# 7. Si tocaste UI: prueba a 375 px en Chrome headless (servidor en :5180)
+#    npm i --prefix /tmp/cafe-test puppeteer-core@23   (una vez, fuera del proyecto)
+NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-375.test.js
 ```
 
 Además, para cualquier cambio de UI:

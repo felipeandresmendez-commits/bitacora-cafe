@@ -55,7 +55,7 @@
     const m = C.method(c.rec.metodo);
     const modo = st.session.modo === 'agua' ? 'agua' : 'cafe';
     const u = waterUnit(c.rec);
-    const ratio = c.rec.ratio * C.tune(c.tune).ratio;
+    const ratio = r.ratioAgua;
     const val = modo === 'agua' ? r.agua : c.dosis;
     const step = modo === 'agua' ? (c.rec.metodo === 'espresso' ? 1 : 10) : m.dosis.paso;
     const presets = m.dosis.presets.map((p) => {
@@ -115,9 +115,11 @@
       (rec.custom ? '<span class="badge acc">Mía</span>' : '') + (c.bean ? '<span class="badge">' + esc(c.bean.nombre) + '</span>' : '') + '</div></div></div>';
 
     h += '<div class="nums">';
-    h += '<div class="num big"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + (r.settingExtra ? ' · ' + esc(r.settingExtra) : '') + '</small></span><span class="k">Molienda en ' + esc(r.grinder.nombre) + '</span><span class="r">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + ' · rango ' + esc(r.rango[0]) + ' a ' + esc(r.rango[1]) + '</span></div>';
+    h += '<div class="num big"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + (r.settingExtra ? ' · ' + esc(r.settingExtra) : '') + '</small></span><span class="k">Molienda en ' + esc(r.grinder.nombre) + '</span><span class="r">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + '</span>' +
+      '<span class="r">' + (r.rango ? 'Rango ' + esc(r.cat.nombre) + ': ' + esc(r.rango[0]) + ' a ' + esc(r.rango[1]) + ' ' + esc(r.unidad) : 'Fuera del rango recomendado de tu molino') + '</span></div>';
     h += '<div class="num"><span class="v">' + num(r.dosis, 1) + '<small>g</small></span><span class="k">Café molido</span></div>';
-    h += '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(m.aguaLabel) + '</span>' + (rec.metodo === 'moka' ? '<span class="r">Hasta debajo de la válvula</span>' : '') + '</div>';
+    h += '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(m.aguaLabel) + '</span>' + (rec.metodo === 'moka' ? '<span class="r">Hasta debajo de la válvula</span>' : '') + (r.hielo ? '<span class="r">Caliente; más el hielo</span>' : '') + '</div>';
+    if (r.hielo) h += '<div class="num"><span class="v">' + esc(r.hielo) + '<small>g</small></span><span class="k">Hielo en la jarra</span><span class="r">' + Math.round(rec.hielo * 100) + ' % del agua total</span></div>';
     h += '<div class="num"><span class="v">' + ratioTxt + '</span><span class="k">Relación café : agua</span><span class="r">' + num(1000 / r.ratio, 0) + ' g por litro</span></div>';
     h += '<div class="num"><span class="v">' + (r.temp != null ? esc(r.temp) + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span>' + (r.temp != null && r.temp >= 93 ? '<span class="r">Hierve, espera ' + (r.temp >= 98 ? '15 s' : r.temp >= 96 ? '1 min' : '1,5 a 2 min') + '</span>' : '') + '</div>';
     h += '<div class="num"><span class="v ' + (r.largo ? '' : '') + '">' + C.duracion(r.total) + '</span><span class="k">' + (r.largo ? 'Tiempo de remojo' : 'Tiempo total') + '</span>' + (r.rinde ? '<span class="r">Rinde unos ' + esc(r.rinde) + ' ml</span>' : '') + '</div>';
@@ -142,7 +144,7 @@
 
     /* Ajustes según taza, con unidades del molino */
     const n = C.notch(r.grinder, r.um);
-    const nTxt = num(n, 2) + ' ' + (r.unidad === 'clics' ? (n === 1 ? 'clic' : 'clics') : (n === 1 ? 'punto' : 'puntos'));
+    const nTxt = num(n, 2) + ' ' + (C.unitBase(r.grinder) === 'clics' ? (n === 1 ? 'clic' : 'clics') : (n === 1 ? 'punto' : 'puntos'));
     h += '<div><h3 style="margin-bottom:8px">Ajusta según la taza</h3><div class="ajustes">' +
       '<div><b>Ácida o aguda</b><span>Muele ' + nTxt + ' más fino' + (r.temp != null ? ' o sube 1 °C el agua' : ' o agrega 2 horas') + '.</span></div>' +
       '<div><b>Amarga o seca</b><span>Muele ' + nTxt + ' más grueso' + (r.temp != null ? ' o baja 1 a 2 °C el agua' : ' o saca el café antes') + '.</span></div>' +
@@ -233,21 +235,26 @@
     if (!silent) refresh();
   }
 
-  function pickGrinder() {
-    const st = S();
-    const sel = st.settings.grinder;
+  /* Lista de molinos agrupada (la usan Preparar y Equipo). Muestra unidad, alcance y confianza de la tabla. */
+  C.grinderPickerHtml = (sel) => {
     const groups = [['manual', 'Manuales'], ['electrico', 'Eléctricos'], ['otro', 'Otros']];
     let body = '';
     groups.forEach(([t, nombre]) => {
       const list = C.GRINDERS.filter((g) => g.tipo === t);
       if (!list.length) return;
-      body += '<div class="group-title">' + nombre + '</div><div class="stack-s">' + list.map((g) =>
-        '<button class="opt" data-id="' + g.id + '" aria-pressed="' + (g.id === sel) + '"><span class="opt-name">' + esc(g.nombre) + '</span><div class="opt-sub">' + esc(g.unidad) + ' · tabla ' + (g.confianza === 'media' ? 'razonable' : 'aproximada') + '</div></button>'
-      ).join('') + '</div>';
+      body += '<div class="group-title">' + nombre + '</div><div class="stack-s">' + list.map((g) => {
+        const alcance = C.grinderRange(g, 'espresso') ? 'de espresso a prensa' : 'solo filtro e inmersión';
+        return '<button class="opt" data-id="' + esc(g.id) + '" aria-pressed="' + (g.id === sel) + '"><span class="opt-name">' + esc(g.nombre) + '</span><div class="opt-sub">' + esc(g.unidad) + ' · ' + alcance + ' · tabla ' + (g.confianza === 'media' ? 'razonable' : 'aproximada') + '</div></button>';
+      }).join('') + '</div>';
     });
-    body += '<p class="hint" style="margin-top:16px">Los valores son puntos de partida. Con tu primer café, ajusta en <b>Equipo → Mi ajuste</b> y se corrige para siempre.</p>';
+    return body + '<p class="hint" style="margin-top:16px">Los valores son puntos de partida. Con tu primer café, ajusta en <b>Equipo → Mi ajuste</b> y se corrige para siempre.</p>';
+  };
+
+  function pickGrinder() {
+    const st = S();
+    const sel = st.settings.grinder;
     C.sheet.open({
-      title: 'Elige tu molino', body,
+      title: 'Elige tu molino', body: C.grinderPickerHtml(sel),
       onMount(s) {
         s.el.addEventListener('click', (e) => {
           const b = e.target.closest('.opt[data-id]');
@@ -330,8 +337,7 @@
       const dir = Number(t.dataset.v);
       if (st.session.modo === 'agua') {
         const step = c.rec.metodo === 'espresso' ? 1 : 10;
-        const ratio = r.ratio;
-        setDose(Math.max(1, (r.agua + dir * step)) / ratio);
+        setDose(Math.max(1, (r.agua + dir * step)) / r.ratioAgua);
       } else setDose(c.dosis + dir * m.dosis.paso);
     } else if (act === 'preset') {
       setDose(Number(t.dataset.v));
@@ -351,7 +357,7 @@
     if (!isFinite(v) || v <= 0) { refresh(); return; }
     if (st.session.modo === 'agua') {
       const r = C.currentResult();
-      v = v / r.ratio;
+      v = v / r.ratioAgua;
     }
     setDose(v);
   }
