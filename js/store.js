@@ -15,6 +15,17 @@
     active: null
   });
 
+  /* Combina datos ya validados por C.schema con los valores por defecto */
+  function merge(clean) {
+    const d = defaults();
+    const out = Object.assign(d, clean);
+    out.v = 1;
+    out.settings = Object.assign(defaults().settings, clean.settings || {});
+    out.settings.offsets = Object.assign({}, (clean.settings && clean.settings.offsets) || {});
+    out.session = Object.assign(defaults().session, clean.session || {});
+    return out;
+  }
+
   let mem = null; // respaldo si localStorage no está disponible
   let state = defaults();
 
@@ -23,10 +34,8 @@
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = mem; }
     if (raw) {
       try {
-        const saved = JSON.parse(raw);
-        state = Object.assign(defaults(), saved);
-        state.settings = Object.assign(defaults().settings, saved.settings || {});
-        state.session = Object.assign(defaults().session, saved.session || {});
+        /* Modo tolerante: si algo guardado está corrupto o fue manipulado, se descarta solo eso */
+        state = merge(C.schema.state(JSON.parse(raw), { lenient: true }));
       } catch (e) { state = defaults(); }
     } else {
       /* Primera vez: rescata el molino y el café elegidos en la versión anterior */
@@ -77,14 +86,18 @@
     export() {
       return JSON.stringify({ app: 'bitacora-cafe', exportado: new Date().toISOString(), datos: state }, null, 2);
     },
+    /* Modo estricto: cualquier campo con tipo o rango inválido rechaza el archivo completo
+       y el estado actual queda intacto. Lanza C.schema.Invalid con el motivo. */
     import(text) {
-      const obj = JSON.parse(text);
-      const d = obj && obj.datos ? obj.datos : obj;
-      if (!d || typeof d !== 'object' || !Array.isArray(d.brews || [])) throw new Error('Archivo no válido');
-      state = Object.assign(defaults(), d);
-      state.settings = Object.assign(defaults().settings, d.settings || {});
-      state.session = Object.assign(defaults().session, d.session || {});
-      state.active = null;
+      if (typeof text !== 'string' || text.length > C.schema.MAX_IMPORT_BYTES) throw new C.schema.Invalid('El archivo es demasiado grande (máximo 5 MB)');
+      let obj;
+      try { obj = JSON.parse(text); } catch (e) { throw new C.schema.Invalid('El archivo no es JSON válido'); }
+      const wrapped = obj && typeof obj === 'object' && !Array.isArray(obj) && Object.prototype.hasOwnProperty.call(obj, 'datos');
+      if (wrapped && obj.app !== 'bitacora-cafe') throw new C.schema.Invalid('El archivo no es un respaldo de la Bitácora');
+      const clean = C.schema.state(wrapped ? obj.datos : obj, { lenient: false });
+      const next = merge(clean);
+      next.active = null;
+      state = next;
       sanitize();
       saveNow();
     }

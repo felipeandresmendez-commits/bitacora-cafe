@@ -138,6 +138,7 @@
 
   /* ---------- Estrellas ---------- */
   C.stars = (n, readonly) => {
+    n = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
     if (readonly) {
       let r = '<span class="stars ro" role="img" aria-label="' + (n || 0) + ' de 5 estrellas">';
       for (let i = 1; i <= 5; i++) r += '<i class="' + (i <= n ? 'on' : '') + '" aria-hidden="true">★</i>';

@@ -37,7 +37,7 @@
       h += '<div class="empty"><h3>Tu bitácora está vacía</h3><p>Cada vez que termines una preparación podrás anotar cómo quedó. Con el tiempo verás qué ajustes funcionan mejor con cada café.</p><div style="margin-top:14px"><button class="btn" data-act="go-prep">Preparar un café</button></div></div>';
     } else {
       h += '<div class="stack">' + stats(st.brews);
-      if (used.length > 1) h += '<div class="chips hscroll"><button class="chip" data-act="mf" data-id="" aria-pressed="' + (ui.metodo === '') + '">Todos</button>' + used.map((m) => '<button class="chip" data-act="mf" data-id="' + m + '" aria-pressed="' + (ui.metodo === m) + '">' + esc(C.method(m).tag) + '</button>').join('') + '</div>';
+      if (used.length > 1) h += '<div class="chips hscroll"><button class="chip" data-act="mf" data-id="" aria-pressed="' + (ui.metodo === '') + '">Todos</button>' + used.map((m) => '<button class="chip" data-act="mf" data-id="' + esc(m) + '" aria-pressed="' + (ui.metodo === m) + '">' + esc(C.method(m).tag) + '</button>').join('') + '</div>';
       h += '<div class="cards-grid stack-s">' + list.map(card).join('') + '</div></div>';
     }
     view.innerHTML = h;
@@ -52,8 +52,8 @@
       '<div><div class="opt-sub">' + esc(C.fechaCorta(b.ts)) + '</div>' + (b.rating ? C.stars(b.rating, true) : '') + '</div>' +
       '<div class="nums">' +
       '<div class="num"><span class="v">' + num(b.dosis, 1) + '<small>g</small></span><span class="k">Café</span></div>' +
-      '<div class="num"><span class="v">' + b.agua + '<small>' + b.unit + '</small></span><span class="k">Agua</span></div>' +
-      '<div class="num"><span class="v">' + (b.temp != null ? b.temp + '<small>°C</small>' : '–') + '</span><span class="k">Temperatura</span></div>' +
+      '<div class="num"><span class="v">' + esc(b.agua) + '<small>' + esc(b.unit) + '</small></span><span class="k">Agua</span></div>' +
+      '<div class="num"><span class="v">' + (b.temp != null ? esc(b.temp) + '<small>°C</small>' : '–') + '</span><span class="k">Temperatura</span></div>' +
       '<div class="num"><span class="v">' + esc(b.settingMain) + '<small>' + esc(b.unidad) + '</small></span><span class="k">' + esc(b.grinderNombre) + '</span></div>' +
       (b.tiempo ? '<div class="num"><span class="v">' + C.duracion(b.tiempo) + '</span><span class="k">Tiempo real</span></div>' : '') +
       '<div class="num"><span class="v" style="font-size:18px">' + esc(C.tune(b.tune).corto) + '</span><span class="k">Perfil</span></div></div>' +

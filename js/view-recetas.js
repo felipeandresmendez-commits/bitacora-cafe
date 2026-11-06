@@ -91,13 +91,13 @@
       '<div><p>' + esc(rec.desc || '') + '</p><div class="rmeta" style="margin-top:8px"><span>' + esc(C.method(rec.metodo).nombre) + '</span>' + (rec.autor ? '<span>' + esc(rec.autor) + '</span>' : '') + (rec.tipo ? '<span>' + esc(rec.tipo) + '</span>' : '') + '</div></div>' +
       '<div class="nums">' +
       '<div class="num"><span class="v">' + num(rec.dosis, 1) + '<small>g</small></span><span class="k">Café base</span></div>' +
-      '<div class="num"><span class="v">' + r.agua + '<small>' + u + '</small></span><span class="k">' + esc(C.method(rec.metodo).aguaLabel) + '</span></div>' +
+      '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(C.method(rec.metodo).aguaLabel) + '</span></div>' +
       '<div class="num"><span class="v">1:' + num(rec.ratio, 1) + '</span><span class="k">Relación</span></div>' +
-      '<div class="num"><span class="v">' + (rec.temp != null ? rec.temp + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span></div>' +
+      '<div class="num"><span class="v">' + (rec.temp != null ? esc(rec.temp) + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span></div>' +
       '<div class="num"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + '</small></span><span class="k">En tu ' + esc(grinder.nombre) + '</span></div>' +
       '<div class="num"><span class="v">' + C.duracion(rec.fin) + '</span><span class="k">Tiempo total</span></div></div>' +
       '<div><h3 style="margin-bottom:8px">Paso a paso</h3><ol class="pasos">' +
-      r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? p.total + ' ' + u : '') + '</span></li>').join('') +
+      r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? esc(p.total) + ' ' + u : '') + '</span></li>').join('') +
       '</ol></div>' +
       ((rec.tips && rec.tips.length) ? '<div><h3 style="margin-bottom:8px">Consejos</h3><div class="panel"><ul class="lista">' + rec.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></div></div>' : '') +
       (fuente ? '<p class="fuente">Fuente: ' + fuente + '</p>' : '') + '</div>';
@@ -191,7 +191,7 @@
 
     const levelOptions = () => {
       const has = C.GRIND_LEVELS.some((l) => l.um === m.grind);
-      return (has ? '' : '<option value="' + m.grind + '" selected>Personalizada (' + m.grind + ' µm)</option>') +
+      return (has ? '' : '<option value="' + esc(m.grind) + '" selected>Personalizada (' + esc(m.grind) + ' µm)</option>') +
         C.GRIND_LEVELS.map((l) => '<option value="' + l.um + '"' + (l.um === m.grind ? ' selected' : '') + '>' + esc(l.nombre) + ' · ' + esc(l.desc.toLowerCase()) + '</option>').join('');
     };
 
@@ -202,7 +202,7 @@
         '<input class="in mono" data-f="t" value="' + C.mmss(s.t) + '" inputmode="numeric" aria-label="Minuto de inicio (m:ss)" placeholder="0:00">' +
         '<button class="icon-btn" type="button" data-del aria-label="Quitar paso">' + C.icon('close') + '</button>' +
         '<div class="full ' + (s.kind === 'pour' ? 'grid2' : '') + '">' +
-        (s.kind === 'pour' ? '<div class="sfx" data-s="g acum."><input class="in mono" data-f="g" type="number" inputmode="decimal" value="' + s.g + '" aria-label="Agua acumulada en gramos" placeholder="0"></div>' : '') +
+        (s.kind === 'pour' ? '<div class="sfx" data-s="g acum."><input class="in mono" data-f="g" type="number" inputmode="decimal" value="' + esc(s.g) + '" aria-label="Agua acumulada en gramos" placeholder="0"></div>' : '') +
         '<input class="in" data-f="text" value="' + esc(s.text) + '" aria-label="Texto del paso" placeholder="' + (s.kind === 'pour' ? 'Nota (opcional)' : s.kind === 'end' ? 'Qué hacer al terminar' : 'Qué hacer') + '">' +
         '</div></div>';
     };
@@ -213,15 +213,15 @@
       '<div id="errs"></div>' +
       '<div class="field"><label for="f-nombre">Nombre de la receta</label><input class="in" id="f-nombre" data-autofocus value="' + esc(m.nombre) + '" placeholder="Ej.: Mi V60 de domingo" maxlength="60"></div>' +
       '<div class="grid2"><div class="field"><label for="f-metodo">Método</label><select class="in" id="f-metodo">' + C.METHODS.map((x) => '<option value="' + x.id + '"' + (x.id === m.metodo ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('') + '</select></div>' +
-      '<div class="field"><label for="f-dosis">Café base (g)</label><input class="in mono" id="f-dosis" type="number" inputmode="decimal" step="0.5" value="' + m.dosis + '"></div></div>' +
-      '<div class="grid2"><div class="field"><label for="f-ratio">Relación 1 :</label><input class="in mono" id="f-ratio" type="number" inputmode="decimal" step="0.1" value="' + m.ratio + '"></div>' +
-      '<div class="field"><label for="f-temp">Temperatura (°C)</label><input class="in mono" id="f-temp" type="number" inputmode="numeric" value="' + (m.temp != null ? m.temp : '') + '" ' + (m.temp == null ? 'disabled' : '') + '><label class="hint" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-family:var(--font-body);font-size:13px"><input type="checkbox" id="f-fria" ' + (m.temp == null ? 'checked' : '') + '> Agua fría (sin temperatura)</label></div></div>' +
+      '<div class="field"><label for="f-dosis">Café base (g)</label><input class="in mono" id="f-dosis" type="number" inputmode="decimal" step="0.5" value="' + esc(m.dosis) + '"></div></div>' +
+      '<div class="grid2"><div class="field"><label for="f-ratio">Relación 1 :</label><input class="in mono" id="f-ratio" type="number" inputmode="decimal" step="0.1" value="' + esc(m.ratio) + '"></div>' +
+      '<div class="field"><label for="f-temp">Temperatura (°C)</label><input class="in mono" id="f-temp" type="number" inputmode="numeric" value="' + (m.temp != null ? esc(m.temp) : '') + '" ' + (m.temp == null ? 'disabled' : '') + '><label class="hint" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-family:var(--font-body);font-size:13px"><input type="checkbox" id="f-fria" ' + (m.temp == null ? 'checked' : '') + '> Agua fría (sin temperatura)</label></div></div>' +
       '<div class="field"><label for="f-grind">Molienda</label><select class="in" id="f-grind">' + levelOptions() + '</select></div>' +
       '<div class="callout" id="f-total"></div>' +
       '<div><div class="sec-head"><span class="label">Pasos</span></div><div class="stack-s" id="steps">' + stepsHtml() + '</div><button class="btn ghost sm" type="button" data-add style="margin-top:10px">+ Agregar paso</button>' +
       '<p class="hint" style="margin-top:8px">En los vertidos escribe el <b>agua acumulada</b> (lo que marcará la balanza). Se escala sola cuando cambies la cantidad de café.</p></div>' +
       '<div class="field"><label for="f-desc">Descripción</label><input class="in" id="f-desc" value="' + esc(m.desc) + '" maxlength="140" placeholder="Para qué la usas (opcional)"></div>' +
-      '<div class="field"><label for="f-tips">Consejos (uno por línea)</label><textarea class="in" id="f-tips" placeholder="Opcional">' + esc(m.tips) + '</textarea></div>' +
+      '<div class="field"><label for="f-tips">Consejos (uno por línea)</label><textarea class="in" id="f-tips" maxlength="6000" placeholder="Opcional">' + esc(m.tips) + '</textarea></div>' +
       (id ? '<button class="btn danger" type="button" data-delete-recipe>Eliminar esta receta</button>' : '') +
       '</div>';
 
@@ -348,11 +348,19 @@
             return o2;
           });
           const endStep = steps[steps.length - 1];
-          const rec = {
-            id: id || C.uid(), custom: true, metodo: m.metodo, nombre: m.nombre.trim(), autor: 'Mía', tipo: 'Mi receta', popular: false,
-            desc: m.desc.trim(), dosis: m.dosis, ratio: m.ratio, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
-            steps, tips: m.tips.split('\n').map((x) => x.trim()).filter(Boolean), fuente: null
-          };
+          let rec;
+          try {
+            rec = C.schema.recipe({
+              id: id || C.uid(), custom: true, metodo: m.metodo, nombre: m.nombre.trim(), autor: 'Mía', tipo: 'Mi receta', popular: false,
+              desc: m.desc.trim(), dosis: m.dosis, ratio: m.ratio, temp: m.temp, grind: m.grind, fin: endStep.t, long: endStep.t > 1800,
+              steps, tips: m.tips.split('\n').map((x) => x.trim()).filter(Boolean), fuente: null
+            });
+          } catch (err) {
+            if (!(err instanceof C.schema.Invalid)) throw err;
+            box.innerHTML = '<div class="callout warn"><b>Revisa esto antes de guardar:</b> ' + esc(err.message) + '</div>';
+            box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            return;
+          }
           if (id) { const i = st.recipes.findIndex((r) => r.id === id); st.recipes[i] = rec; } else st.recipes.push(rec);
           C.store.save();
           s.close();

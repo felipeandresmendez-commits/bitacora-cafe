@@ -121,7 +121,7 @@
         '<div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
         (key === 'listo' ? '<p class="hint" style="text-align:center" id="brecap"></p>' : '') +
         '<div class="brew-now"><span class="k" id="bk">Ahora</span><span class="big" id="bnow"></span><span class="small" id="bdet"></span></div>' +
-        (hasGauge ? '<div class="gauge"><div class="gauge-top"><span class="label">' + (s.metodo === 'espresso' ? 'En taza' : 'Balanza') + '</span><b id="bg">0 ' + u + '</b><span class="label" id="bmeta"></span></div><div class="gauge-bar"><i id="bbar"></i></div></div>' : '') +
+        (hasGauge ? '<div class="gauge"><div class="gauge-top"><span class="label">' + (s.metodo === 'espresso' ? 'En taza' : 'Balanza') + '</span><b id="bg">0 ' + esc(u) + '</b><span class="label" id="bmeta"></span></div><div class="gauge-bar"><i id="bbar"></i></div></div>' : '') +
         '<div class="brew-next" id="bnext"></div>';
       ctrl.innerHTML = key === 'listo'
         ? '<button class="btn ghost" data-b="discard">Cancelar</button><button class="btn" data-b="go">' + (s.largo ? 'Empezar remojo' : 'Iniciar') + '</button>'
@@ -292,7 +292,7 @@
       '<div class="callout"><b>' + esc(snap.nombre) + '</b><br><span class="mono" style="font-size:13px">' + esc(C.resumenSnap(snap)) + (tiempo ? ' · ' + C.duracion(tiempo) : '') + '</span></div>' +
       '<div class="field"><span class="label">¿Qué tal quedó?</span><div id="lg-stars">' + C.stars(m.rating) + '</div></div>' +
       '<div class="field"><span class="label">Cómo sabía</span><div class="chips" id="lg-tags">' + TAGS.map(([id, n]) => '<button type="button" class="chip" data-tag="' + id + '" aria-pressed="' + m.tags.includes(id) + '">' + n + '</button>').join('') + '</div><div id="lg-tip"></div></div>' +
-      '<div class="field"><label for="lg-notas">Notas</label><textarea class="in" id="lg-notas" placeholder="Lo que cambiarías la próxima vez">' + esc(m.notas) + '</textarea></div></div>';
+      '<div class="field"><label for="lg-notas">Notas</label><textarea class="in" id="lg-notas" maxlength="2000" placeholder="Lo que cambiarías la próxima vez">' + esc(m.notas) + '</textarea></div></div>';
     C.sheet.open({
       title: existing ? 'Editar registro' : 'Guardar en la bitácora', body: body(),
       foot: '<button class="btn ghost" data-sheet-close>' + (existing ? 'Cancelar' : 'Ahora no') + '</button><button class="btn" data-save>Guardar</button>',
@@ -333,16 +333,23 @@
             return;
           }
           if (e.target.closest('[data-save]')) {
+            const notas = C.$('#lg-notas', el).value.trim();
+            let entry;
+            try {
+              entry = C.schema.brew(existing
+                ? Object.assign({}, existing, { rating: m.rating, tags: m.tags.slice(), notas })
+                : Object.assign({}, snap, { id: C.uid(), ts: new Date().toISOString(), tiempo: tiempo ? Math.round(tiempo) : null, rating: m.rating, tags: m.tags.slice(), notas }));
+            } catch (err) {
+              if (!(err instanceof C.schema.Invalid)) throw err;
+              C.toast('No se pudo guardar: ' + err.message);
+              return;
+            }
             if (existing) {
-              existing.rating = m.rating; existing.tags = m.tags.slice(); existing.notas = C.$('#lg-notas', el).value.trim();
+              existing.rating = entry.rating; existing.tags = entry.tags; existing.notas = entry.notas;
               C.store.save(); s.close(); C.toast('Registro actualizado');
               if (onSaved) onSaved(existing);
               return;
             }
-            const entry = Object.assign({}, snap, {
-              id: C.uid(), ts: new Date().toISOString(), tiempo: tiempo ? Math.round(tiempo) : null,
-              rating: m.rating, tags: m.tags.slice(), notas: C.$('#lg-notas', el).value.trim()
-            });
             st.brews.unshift(entry);
             C.store.save();
             s.close();

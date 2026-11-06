@@ -60,10 +60,16 @@
           }
           if (e.target.closest('[data-save]')) {
             if (!m.nombre.trim()) { C.$('#be-errs', el).innerHTML = '<div class="callout warn">Ponle un nombre al café.</div>'; return; }
-            m.nombre = m.nombre.trim();
-            if (orig) Object.assign(orig, m); else { m.id = C.uid(); st.beans.push(m); }
+            let clean;
+            try { clean = C.schema.bean(Object.assign({}, m, { id: orig ? orig.id : C.uid() })); }
+            catch (err) {
+              if (!(err instanceof C.schema.Invalid)) throw err;
+              C.$('#be-errs', el).innerHTML = '<div class="callout warn">Revisa los datos: ' + esc(err.message) + '</div>';
+              return;
+            }
+            if (orig) Object.assign(orig, clean); else st.beans.push(clean);
             C.store.save(); s.close();
-            if (onSaved) onSaved(orig || m);
+            if (onSaved) onSaved(orig || clean);
           }
         });
       }
@@ -185,16 +191,18 @@
     if (e.target.dataset.pref) { st.settings[e.target.dataset.pref] = e.target.checked; C.store.save(); }
     if (e.target.id === 'imp' && e.target.files[0]) {
       const file = e.target.files[0];
+      e.target.value = '';
+      if (file.size > C.schema.MAX_IMPORT_BYTES) { C.toast('El archivo es demasiado grande (máximo 5 MB)'); return; }
       const rd = new FileReader();
       rd.onload = () => {
         C.confirm('¿Importar este respaldo?', 'Reemplaza lo que hay ahora en este dispositivo por el contenido de "' + file.name + '".', 'Importar', true).then((ok) => {
           if (!ok) return;
           try { C.store.import(String(rd.result)); C.applyTheme(S().settings.theme); render(); C.toast('Respaldo importado'); }
-          catch (err) { C.toast('Ese archivo no es un respaldo válido'); }
+          catch (err) { C.toast(err instanceof C.schema.Invalid ? 'Respaldo no válido: ' + err.message : 'Ese archivo no es un respaldo válido'); }
         });
       };
+      rd.onerror = () => C.toast('No se pudo leer el archivo');
       rd.readAsText(file);
-      e.target.value = '';
     }
   }
 

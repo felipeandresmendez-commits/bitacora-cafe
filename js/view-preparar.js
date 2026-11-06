@@ -76,7 +76,7 @@
     const u = waterUnit(c.rec);
     return modo === 'agua'
       ? '<span class="dose-arrow">→</span> ' + num(c.dosis, 1) + ' <small>g de café</small>'
-      : '<span class="dose-arrow">→</span> ' + r.agua + ' <small>' + u + ' de ' + (c.rec.metodo === 'espresso' ? 'salida' : 'agua') + '</small>';
+      : '<span class="dose-arrow">→</span> ' + esc(r.agua) + ' <small>' + u + ' de ' + (c.rec.metodo === 'espresso' ? 'salida' : 'agua') + '</small>';
   }
 
   function grinderRow(c) {
@@ -117,10 +117,10 @@
     h += '<div class="nums">';
     h += '<div class="num big"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + (r.settingExtra ? ' · ' + esc(r.settingExtra) : '') + '</small></span><span class="k">Molienda en ' + esc(r.grinder.nombre) + '</span><span class="r">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + ' · rango ' + esc(r.rango[0]) + ' a ' + esc(r.rango[1]) + '</span></div>';
     h += '<div class="num"><span class="v">' + num(r.dosis, 1) + '<small>g</small></span><span class="k">Café molido</span></div>';
-    h += '<div class="num"><span class="v">' + r.agua + '<small>' + u + '</small></span><span class="k">' + esc(m.aguaLabel) + '</span>' + (rec.metodo === 'moka' ? '<span class="r">Hasta debajo de la válvula</span>' : '') + '</div>';
+    h += '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(m.aguaLabel) + '</span>' + (rec.metodo === 'moka' ? '<span class="r">Hasta debajo de la válvula</span>' : '') + '</div>';
     h += '<div class="num"><span class="v">' + ratioTxt + '</span><span class="k">Relación café : agua</span><span class="r">' + num(1000 / r.ratio, 0) + ' g por litro</span></div>';
-    h += '<div class="num"><span class="v">' + (r.temp != null ? r.temp + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span>' + (r.temp != null && r.temp >= 93 ? '<span class="r">Hierve, espera ' + (r.temp >= 98 ? '15 s' : r.temp >= 96 ? '1 min' : '1,5 a 2 min') + '</span>' : '') + '</div>';
-    h += '<div class="num"><span class="v ' + (r.largo ? '' : '') + '">' + C.duracion(r.total) + '</span><span class="k">' + (r.largo ? 'Tiempo de remojo' : 'Tiempo total') + '</span>' + (r.rinde ? '<span class="r">Rinde unos ' + r.rinde + ' ml</span>' : '') + '</div>';
+    h += '<div class="num"><span class="v">' + (r.temp != null ? esc(r.temp) + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span>' + (r.temp != null && r.temp >= 93 ? '<span class="r">Hierve, espera ' + (r.temp >= 98 ? '15 s' : r.temp >= 96 ? '1 min' : '1,5 a 2 min') + '</span>' : '') + '</div>';
+    h += '<div class="num"><span class="v ' + (r.largo ? '' : '') + '">' + C.duracion(r.total) + '</span><span class="k">' + (r.largo ? 'Tiempo de remojo' : 'Tiempo total') + '</span>' + (r.rinde ? '<span class="r">Rinde unos ' + esc(r.rinde) + ' ml</span>' : '') + '</div>';
     h += '</div>';
 
     r.avisos.forEach((a) => { h += '<div class="callout warn">' + esc(a) + '</div>'; });
@@ -180,7 +180,7 @@
 
   function ctaHtml(r) {
     const u = r.rec.metodo === 'coldbrew' ? 'ml' : 'g';
-    return '<div class="cta-in"><div class="cta-col"><div class="cta-sum" aria-live="polite"><span><b>' + esc(r.settingMain) + '</b> ' + esc(r.unidad) + '</span><span><b>' + num(r.dosis, 1) + '</b> g</span><span><b>' + r.agua + '</b> ' + u + '</span>' + (r.temp != null ? '<span><b>' + r.temp + '</b> °C</span>' : '') + '</div>' +
+    return '<div class="cta-in"><div class="cta-col"><div class="cta-sum" aria-live="polite"><span><b>' + esc(r.settingMain) + '</b> ' + esc(r.unidad) + '</span><span><b>' + num(r.dosis, 1) + '</b> g</span><span><b>' + esc(r.agua) + '</b> ' + u + '</span>' + (r.temp != null ? '<span><b>' + esc(r.temp) + '</b> °C</span>' : '') + '</div>' +
       '<button class="btn" data-act="start">' + C.icon('play').replace('<svg', '<svg width="20" height="20" fill="currentColor"') + 'Iniciar preparación · ' + esc(r.rec.metodo === 'coldbrew' ? C.duracion(r.total) : C.mmss(r.total)) + '</button></div></div>';
   }
 

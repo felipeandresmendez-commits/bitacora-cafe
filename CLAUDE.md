@@ -46,6 +46,7 @@ Hoy **no hay backend**. Si se introduce Supabase, Firebase, funciones serverless
 - **Funciones/API propias**: autenticar y autorizar en el servidor; nunca confiar en un `userId` enviado por el cliente.
 - Suscripciones/pagos: el estado "premium" se decide **en el servidor** (webhook verificado con firma), jamás por un flag en `localStorage`.
 - Toda nueva conexión externa debe añadirse explícitamente al filtro de `sw.js` y documentarse aquí.
+- Google Fonts: con varios ejes (`opsz,wght`) cada variante va como tupla completa (`opsz,wght@12..96,500;12..96,700`); si no, la API responde 400 y la app cae a fuentes del sistema sin avisar.
 
 ### 1.3 Validación y sanitización de inputs
 Todo dato que entra por el usuario — **recetas, gramos, ratio, temperatura, tiempos, pasos, nombres de café, notas, valoraciones, fotos y archivos de respaldo importados** — se valida con un esquema estricto **antes** de guardarse en el estado o en `localStorage`:
@@ -54,7 +55,7 @@ Todo dato que entra por el usuario — **recetas, gramos, ratio, temperatura, ti
 - **Enums / IDs** (`metodo`, `grinder`, `tueste`, `tune`, `kind` de paso): solo valores de la lista blanca en `data.js`; cualquier otro valor se descarta.
 - **Fotos**: solo `image/*`, siempre por `C.resizeImage`; el resultado debe ser un data URL `data:image/(jpeg|png|webp);base64,`.
 - **Importar respaldo** (`C.store.import`): validar **la forma completa** del objeto (tipos de cada campo, arrays, límites, tamaño de archivo ≤ 5 MB) antes de reemplazar el estado; nunca hacer `Object.assign` de datos importados sin pasar por el validador. Si falla, el estado actual queda intacto.
-- Centraliza los esquemas (p. ej. un `C.schema` en `store.js` o `js/schema.js`) y reutilízalos en editor, registro e importación; no dupliques reglas por vista.
+- Los esquemas viven en **`js/schema.js`** (`C.schema`) y son la única fuente de verdad: `C.schema.recipe`, `.bean`, `.brew` (editores, modo estricto) y `C.schema.state(raw, { lenient })` (importar = estricto, rechaza todo el archivo; cargar desde `localStorage` = tolerante, descarta solo lo inválido). Solo copian campos conocidos (whitelist). Si agregas un campo al estado, agrégalo **primero** al esquema; si no, se perderá al recargar.
 
 ### 1.4 XSS (la UI se pinta con `innerHTML`)
 - **Todo** valor que venga del estado o del usuario y se inserte en HTML pasa por `C.esc()` — incluidos atributos (`data-*`, `value`, `title`, `alt`, `src`). Sin excepciones, aunque "parezca seguro".
@@ -80,7 +81,8 @@ Contexto de uso: una persona con **una mano libre**, la otra sosteniendo un herv
 - **Todo** elemento interactivo — botones, pestañas, chips, segmentados, estrellas, steppers, switches, enlaces de acción, controles del temporizador, botones de borrar paso — tiene un área táctil mínima de **44 × 44 px** (`min-height`/`min-width` o padding; se permite ampliar el área con un pseudo-elemento si el visual es menor).
 - Separación mínima de 8 px entre objetivos táctiles adyacentes.
 - Los controles del modo preparación (iniciar/pausar/siguiente) deben seguir siendo grandes (`.brew-ctrl .btn` ≥ 62 px) y estar al alcance del pulgar en la mitad inferior de la pantalla.
-- **Deuda conocida a corregir** cuando se toquen esos componentes (en `css/styles.css`): `.btn.sm` (38 px), `.seg button` (38 px), `.chip` (34 px), `.link-btn` (padding 4 px), `.stars button` (≈38 px), `.step-row .in` (42 px) y la columna de borrar de `.step-row` (40 px). Un cambio nuevo **no** puede añadir más casos.
+- Patrón para controles que deben verse más pequeños (`.chip`, `.swatch`, `.link-btn`): área ampliada con `::after { content:''; position:absolute; inset:… }` y `position: relative` en el control. El pseudo-elemento se mide desde el *padding box* (sin el borde): calcula el `inset` para llegar a 44 px reales, y deja espacio entre filas para que no se solapen.
+- Hoy todos los controles cumplen ≥ 44 × 44 px a 375 px (verificado con Chrome headless). Un cambio nuevo **no** puede introducir excepciones.
 - Inputs con `font-size` ≥ 16 px en móvil (evita el zoom automático de iOS). Usar `inputmode="decimal"`/`"numeric"` en gramos, ratio, temperatura y tiempos.
 
 ### 2.3 Sin cortes ni solapamientos
