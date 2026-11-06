@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para que funcione sin internet. Sube VERSION al publicar cambios. */
-const VERSION = 'bitacora-cafe-v5';
+const VERSION = 'bitacora-cafe-v6';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/data.js', 'js/engine.js', 'js/schema.js', 'js/store.js', 'js/ui.js', 'js/view-recetas.js', 'js/view-preparar.js',
@@ -18,13 +18,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const sameOrigin = url.origin === location.origin;
-  const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if (!sameOrigin && !isFont) return;
-  /* Archivos propios: primero la red (para ver cambios), si falla el caché. Fuentes: caché primero. */
-  if (isFont) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(req, cp)); return res; }).catch(() => hit)));
-  } else {
-    e.respondWith(fetch(req).then((res) => { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(req, cp)); return res; }).catch(() => caches.match(req).then((hit) => hit || caches.match('index.html'))));
-  }
+  /* Solo archivos propios (la app no carga nada externo: fuente del sistema). Red primero, caché si falla. */
+  if (url.origin !== location.origin) return;
+  e.respondWith(fetch(req).then((res) => { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(req, cp)); return res; }).catch(() => caches.match(req).then((hit) => hit || caches.match('index.html'))));
 });

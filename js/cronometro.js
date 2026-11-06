@@ -101,7 +101,7 @@
     const s = a.snap;
     return '<div class="brew" role="dialog" aria-modal="true" aria-label="Preparación en curso">' +
       '<div class="brew-top"><button class="icon-btn" data-b="close" aria-label="Cerrar">' + C.icon('close') + '</button>' +
-      '<div class="t"><h2>' + esc(s.nombre) + '</h2><div class="hint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(C.method(s.metodo).nombre + (s.beanNombre ? ' · ' + s.beanNombre : '')) + '</div></div>' +
+      '<div class="t"><h2>' + esc(s.nombre) + '</h2><p>' + esc(C.method(s.metodo).nombre + (s.beanNombre ? ' · ' + s.beanNombre : '')) + '</p></div>' +
       '<button class="icon-btn" data-b="sound" aria-label="Sonido">' + C.icon(S().settings.sound ? 'sound' : 'mute') + '</button></div>' +
       '<div class="brew-center" id="bc"></div>' +
       '<div class="brew-ctrl" id="bctrl"></div></div>';
@@ -125,9 +125,9 @@
 
     if (a.estado === 'terminado') {
       if (!C.$('.done-mark', bc)) {
-        bc.innerHTML = '<div class="done-mark">✓</div><div style="text-align:center"><h2 style="font-size:34px;font-weight:800">¡Listo!</h2><p class="hint" style="margin-top:6px">Tiempo total <b class="mono">' + C.duracion(a.final) + '</b>. ' +
-          (s.metodo === 'espresso' ? 'Revisa los gramos en taza.' : s.metodo === 'coldbrew' ? 'Filtra y guarda en el refrigerador.' : 'Prueba tu café mientras está tibio.') + '</p></div>' +
-          '<div class="brew-now"><span class="k">Receta usada</span><span class="big" style="font-size:20px">' + esc(C.resumenSnap(s)) + '</span></div>';
+        bc.innerHTML = '<div class="done-mark">' + C.icon('check') + '</div><div class="done-txt"><h2>Listo</h2><p><b class="mono">' + esc(C.duracion(a.final)) + '</b> · ' +
+          (s.metodo === 'espresso' ? 'revisa los gramos en taza' : s.metodo === 'coldbrew' ? 'filtra y refrigera' : 'pruébalo tibio') + '</p></div>' +
+          '<div class="brew-now"><span class="small mono">' + esc(C.resumenSnap(s)) + '</span></div>';
         ctrl.innerHTML = '<button class="btn ghost" data-b="discard">Cerrar</button><button class="btn" data-b="log">Registrar en bitácora</button>';
       }
       return;
@@ -138,11 +138,22 @@
     if (bc.dataset.mode !== key) {
       bc.dataset.mode = key;
       const hasGauge = s.pasos.some((p) => p.kind === 'pour') && !s.largo;
+      /* Anillo de agua: se llena con lo que debería marcar la balanza (o con el tiempo si no hay vertidos);
+         una marca por cada meta de vertido */
+      const R = 100, L = 2 * Math.PI * R;
+      const ticks = hasGauge ? s.pasos.filter((p) => p.kind === 'pour' && s.agua > 0 && p.total < s.agua).map((p) => {
+        const ang = (Math.min(1, p.total / s.agua) * 360 - 90) * Math.PI / 180;
+        /* Muesca: un corte del color del fondo que atraviesa la pista (igual que en el anillo pequeño de la ficha) */
+        const c = Math.cos(ang), n = Math.sin(ang);
+        return '<line x1="' + (110 + (R - 8) * c).toFixed(1) + '" y1="' + (110 + (R - 8) * n).toFixed(1) + '" x2="' + (110 + (R + 8) * c).toFixed(1) + '" y2="' + (110 + (R + 8) * n).toFixed(1) + '"/>';
+      }).join('') : '';
       bc.innerHTML =
-        '<div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
-        (key === 'listo' ? '<p class="hint" style="text-align:center" id="brecap"></p>' : '') +
-        '<div class="brew-now"><span class="k" id="bk">Ahora</span><span class="big" id="bnow"></span><span class="small" id="bdet"></span></div>' +
-        (hasGauge ? '<div class="gauge"><div class="gauge-top"><span class="label">' + (s.metodo === 'espresso' ? 'En taza' : 'Balanza') + '</span><b id="bg">0 ' + esc(u) + '</b><span class="label" id="bmeta"></span></div><div class="gauge-bar"><i id="bbar"></i></div></div>' : '') +
+        '<div class="dial"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="trk" cx="110" cy="110" r="' + R + '"/>' +
+        '<circle class="prog" id="bring" cx="110" cy="110" r="' + R + '" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + L.toFixed(1) + '" transform="rotate(-90 110 110)"/><g class="ticks">' + ticks + '</g></svg>' +
+        '<div class="dial-c"><div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
+        (hasGauge ? '<div class="dial-g"><b id="bg">0 ' + esc(u) + '</b><span id="bmeta"></span></div>' : '') + '<span class="dial-s" id="bstate"></span></div></div>' +
+        (key === 'listo' ? '<p class="brew-recap" id="brecap"></p>' : '') +
+        '<div class="brew-now"><span class="big" id="bnow"></span><span class="small" id="bdet"></span></div>' +
         '<div class="brew-next" id="bnext"></div>';
       ctrl.innerHTML = key === 'listo'
         ? '<button class="btn ghost" data-b="discard">Cancelar</button><button class="btn" data-b="go">' + (s.largo ? 'Empezar remojo' : 'Iniciar') + '</button>'
@@ -159,7 +170,6 @@
     if (a.estado === 'listo') {
       const rc = C.$('#brecap', overlay);
       if (rc) rc.textContent = C.resumenSnap(s);
-      C.$('#bk', overlay).textContent = 'Antes de empezar';
       C.$('#bnow', overlay).textContent = 'Muele a ' + s.settingMain + ' ' + s.unidad + (s.settingExtra ? ' (' + s.settingExtra + ')' : '') + ' y deja la balanza en cero';
       C.$('#bdet', overlay).textContent = 'Primer paso: ' + (s.pasos[0].kind === 'pour' ? s.pasos[0].titulo : s.pasos[0].text);
       C.$('#bnext', overlay).textContent = s.largo ? 'Tiempo de remojo: ' + C.duracion(s.total) : '';
@@ -182,7 +192,10 @@
       if (left >= 1 && left <= 3 && left !== lastTick && nxt.kind !== 'end') { lastTick = left; beep(620, 70); }
     }
 
-    C.$('#bk', overlay).textContent = a.estado === 'pausa' ? 'En pausa' : 'Ahora';
+    /* La pausa se ve en el dial: tiempo atenuado y "En pausa" */
+    const dial = C.$('.dial', overlay);
+    if (dial) dial.classList.toggle('paused', a.estado === 'pausa');
+    C.$('#bstate', overlay).textContent = a.estado === 'pausa' ? 'En pausa' : '';
     if (!cur) {
       C.$('#bnow', overlay).textContent = s.pasos[0].kind === 'pour' ? s.pasos[0].titulo : s.pasos[0].text;
       C.$('#bdet', overlay).textContent = '';
@@ -200,8 +213,16 @@
       const wt = waterTarget(a, e);
       bgEl.textContent = Math.round(wt.v) + ' ' + u;
       C.$('#bmeta', overlay).textContent = 'meta ' + wt.meta + ' ' + u;
-      C.$('#bbar', overlay).style.width = Math.min(100, (wt.v / s.agua) * 100) + '%';
-    }
+      setRing(s.agua > 0 ? wt.v / s.agua : 0);
+    } else setRing(s.total > 0 ? e / s.total : 0);
+  }
+
+  /* Progreso del anillo (0 a 1) */
+  function setRing(f) {
+    const ring = overlay && C.$('#bring', overlay);
+    if (!ring) return;
+    const L = 2 * Math.PI * 100;
+    ring.setAttribute('stroke-dashoffset', (L * (1 - Math.max(0, Math.min(1, f)))).toFixed(1));
   }
 
   function tick() {
@@ -329,8 +350,8 @@
           const g = C.grinder(snap.grinderId);
           const dir = C.diagDir(m.diag);
           const n = C.notch(g, snap.um || 550);
-          box.innerHTML = '<div class="callout" style="margin-top:8px">' + esc(C.consejoPara(m.diag, snap)) +
-            (dir ? ' <button type="button" class="link-btn" data-apply="' + esc(dir * n) + '">Aplicar ' + esc(num(n, 2) + ' ' + C.unitWord(g, n)) + ' a mi ' + esc(g.nombre) + '</button>' : '') + '</div>';
+          box.innerHTML = '<div class="callout brujula" style="margin-top:8px">' + C.icon('compass') + '<div><span>' + esc(C.consejoPara(m.diag, snap)) + '</span>' +
+            (dir ? '<button type="button" class="link-btn" data-apply="' + esc(dir * n) + '">Aplicar ' + esc(num(n, 2) + ' ' + C.unitWord(g, n)) + (dir < 0 ? ' más fino' : ' más grueso') + '</button>' : '') + '</div></div>';
         };
         tip();
         el.addEventListener('click', (e) => {

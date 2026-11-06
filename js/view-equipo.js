@@ -17,7 +17,7 @@
     const gTxt = (v) => (typeof v === 'number' ? esc(v) : '');
     const freshHtml = () => {
       const fr = C.frescura(m);
-      return fr ? C.frescuraBadge(m) + '<span class="hint">' + esc(fr.consejo) + '</span>' : '<span class="hint">Opcional. Con la fecha la app calcula la frescura y ajusta bloom, molienda y temperatura.</span>';
+      return fr ? C.frescuraBadge(m) + '<span class="hint">' + esc(fr.consejo) + '</span>' : '<span class="hint">Con la fecha se calcula la frescura.</span>';
     };
     const sw = () => (C.isDark() ? C.ACCENTS_DARK : C.ACCENTS).map((c, i) => '<button type="button" class="swatch" style="--c:' + c + '" data-color="' + i + '" aria-pressed="' + (m.color === i) + '" aria-label="Color ' + (i + 1) + '"></button>').join('');
     const body = () =>
@@ -30,10 +30,10 @@
       '<div class="field"><span class="label">Tueste</span><div class="seg" id="b-tueste">' + Object.keys(C.ROASTS).map((k) => '<button type="button" data-tueste="' + k + '" aria-pressed="' + (m.tueste === k) + '">' + C.ROASTS[k].nombre + '</button>').join('') + '</div></div>' +
       '<div class="field"><label for="b-fecha">Fecha de tueste</label><input class="in" id="b-fecha" type="date" value="' + esc(m.fechaTueste) + '" max="' + new Date().toISOString().slice(0, 10) + '"><div class="fresh-row" id="b-fresh">' + freshHtml() + '</div></div>' +
       '<div class="field"><span class="label">Proceso</span><div class="seg wrap" id="b-proceso">' + C.PROCESOS.map((x) => '<button type="button" data-proceso="' + esc(x.id) + '" aria-pressed="' + (m.proceso === x.id) + '">' + esc(x.nombre) + '</button>').join('') + '</div>' +
-      '<span class="hint">Natural, honey y anaeróbico se extraen con más facilidad: la app baja el agua 2 a 4 °C respecto a un lavado.</span></div>' +
+      '</div>' +
       '<div class="grid2"><div class="field"><label for="b-peso-ini">Bolsa (g)</label><input class="in mono" id="b-peso-ini" type="number" inputmode="decimal" min="0" max="10000" value="' + gTxt(m.pesoInicial) + '" placeholder="250"></div>' +
       '<div class="field"><label for="b-peso-rest">Quedan (g)</label><input class="in mono" id="b-peso-rest" type="number" inputmode="decimal" min="0" max="10000" value="' + gTxt(m.pesoRestante) + '" placeholder="Igual a la bolsa"></div></div>' +
-      '<span class="hint">Opcional. Cada preparación que guardes en la bitácora descuenta su dosis.</span>' +
+      '<span class="hint">Cada taza registrada descuenta su dosis.</span>' +
       '<div class="field"><span class="label">Color</span><div class="swatches" id="b-sw">' + sw() + '</div></div>' +
       '<div class="field"><span class="label">Foto</span><div class="photo-pick" id="b-photo">' + photoHtml() + '</div></div>' +
       (orig ? '<button class="btn danger" type="button" data-del>Eliminar este café</button>' : '') +
@@ -105,10 +105,10 @@
     const base = C.settingFor(g, 550, 0).value;
     const sugerido = C.fmtSetting(g, base);
     let body = '<div class="stack">' +
-      '<p>Si ya sabes qué ajuste te funciona en tu <b>' + esc(g.nombre) + '</b>, díselo a la app y corregirá <b>todas</b> las moliendas de golpe.</p>' +
-      '<div class="field"><label for="cal-v">Mi ajuste habitual para filtro (molienda media, como sal de mesa)</label>' +
-      '<div class="dose-row"><div class="stepper"><button type="button" data-cal="-1" aria-label="Menos">−</button><input id="cal-v" type="number" inputmode="decimal" step="' + g.paso + '" value="' + C.num(base + off0, 2) + '"><button type="button" data-cal="1" aria-label="Más">+</button></div><span class="unit hint">' + esc(C.unitBase(g)) + '</span></div>' +
-      '<span class="hint">Sin ajuste, la app sugiere <b>' + esc(sugerido.main) + '</b>' + (sugerido.extra ? ' (' + esc(sugerido.extra) + ')' : '') + '.</span></div></div>';
+      '<p class="perfil">Tu ajuste habitual para filtro medio en tu ' + esc(g.nombre) + '. Corrige todas las moliendas.</p>' +
+      '<div class="field"><label for="cal-v">Mi ajuste</label>' +
+      '<div class="dose-row"><div class="stepper"><button type="button" data-cal="-1" aria-label="Menos">' + C.icon('minus') + '</button><input id="cal-v" type="number" inputmode="decimal" step="' + g.paso + '" value="' + C.num(base + off0, 2) + '"><button type="button" data-cal="1" aria-label="Más">' + C.icon('plus') + '</button></div><span class="unit hint">' + esc(C.unitBase(g)) + '</span></div>' +
+      '<span class="hint">Tabla: ' + esc(sugerido.main) + (sugerido.extra ? ' (' + esc(sugerido.extra) + ')' : '') + '</span></div></div>';
     C.sheet.open({
       title: 'Mi ajuste', body,
       foot: '<button class="btn ghost" data-reset>Restablecer</button><button class="btn" data-ok>Guardar</button>',
@@ -138,8 +138,7 @@
       const val = r
         ? r.map((v) => C.fmtSetting(g, Math.min(g.max, Math.max(g.min, Math.round((v + off) / g.paso) * g.paso))).main).join(' – ')
         : '';
-      return '<div style="grid-template-columns:minmax(0,1fr) auto"><span><b>' + esc(cat.nombre) + '</b> <span class="hint">· ' + cat.lo + '–' + cat.hi + ' µm</span></span>' +
-        (r ? '<span class="mono"><b>' + esc(val) + '</b></span>' : '<span class="hint">No recomendado</span>') + '</div>';
+      return '<div><span>' + esc(cat.nombre) + '</span>' + (r ? '<b class="mono">' + esc(val) + '</b>' : '<span class="muted">—</span>') + '</div>';
     }).join('') + '</div>';
   }
 
@@ -150,41 +149,42 @@
     const g = C.grinder(st.settings.grinder);
     const off = st.settings.offsets[g.id] || 0;
     const set = st.settings;
+    const row = (act, ico, title, sub, extra) => '<button class="row-btn" data-act="' + act + '"><span class="row-ico" aria-hidden="true">' + C.icon(ico) + '</span><div class="r-body"><span class="r-v">' + title + '</span>' + (sub ? '<span class="r-s">' + sub + '</span>' : '') + '</div>' + (extra || '') + '<span class="chev" aria-hidden="true">' + C.icon('chev') + '</span></button>';
+    const sw = (k, t) => '<label class="switch"><span>' + t + '</span><input type="checkbox" data-pref="' + k + '" ' + (set[k] ? 'checked' : '') + '></label>';
     view.innerHTML =
-      '<div class="view-head"><div><span class="eyebrow">Tu configuración</span><h1>Equipo</h1></div></div>' +
+      '<div class="view-head"><div><h1>Equipo</h1><p class="subtitle">' + esc(g.nombre) + '</p></div></div>' +
       '<div class="stack">' +
 
-      '<section><div class="sec-head"><h3>Molino</h3></div><div class="stack-s">' +
-      '<button class="row-btn" data-act="grinder"><div class="r-body"><span class="r-k">Molino principal</span><span class="r-v">' + esc(g.nombre) + '</span><span class="r-s">' + esc(g.unidad) + ' · ' + (g.confianza === 'media' ? 'tabla razonable' : 'tabla aproximada, calibra') + '</span></div><span class="chev" aria-hidden="true">›</span></button>' +
-      '<button class="row-btn" data-act="calibrar"><div class="r-body"><span class="r-k">Mi ajuste</span><span class="r-v">' + (off ? (off > 0 ? '+' : '') + num(off, 2) + ' ' + esc(C.unitBase(g)) + ' sobre la tabla' : 'Sin calibrar') + '</span><span class="r-s">Corrige las moliendas según lo que a ti te funciona</span></div><span class="chev" aria-hidden="true">›</span></button>' +
-      '<p class="hint">' + esc(g.nota) + '</p>' +
-      '<div><div class="label" style="margin-bottom:6px">Rangos de tu molino por método (' + esc(g.unidad) + ')</div>' + chuleta(g, off) + '</div></div></section>' +
+      '<section><h3 class="sec-title">Molino</h3><div class="list">' +
+      row('grinder', 'grinder', esc(g.nombre), esc(g.unidad) + (g.confianza === 'media' ? '' : ' · tabla aproximada')) +
+      row('calibrar', 'compass', 'Mi ajuste', off ? (off > 0 ? '+' : '') + esc(num(off, 2)) + ' ' + esc(C.unitBase(g)) + ' sobre la tabla' : 'Sin calibrar') +
+      '</div>' +
+      '<h3 class="sec-title">Rangos por método · ' + esc(g.unidad) + '</h3>' + chuleta(g, off) +
+      C.detalles('Cómo leer tu molino', '<p class="perfil">' + esc(g.nota) + '</p>') + '</section>' +
 
-      '<section><div class="sec-head"><h3>Mis cafés</h3><button class="btn sm soft" data-act="bean-new">+ Agregar</button></div><div class="cards-grid stack-s">' +
-      (st.beans.length ? st.beans.map((b) => {
-        const d = C.roastAgeDays(b);
+      '<section><div class="sec-row"><h3 class="sec-title">Mis cafés</h3><button class="link-btn" data-act="bean-new">' + C.icon('plus') + 'Agregar</button></div>' +
+      (st.beans.length ? '<div class="list cards-grid">' + st.beans.map((b) => {
         const inv = C.inventario(b, 15);
         const proc = C.procesoDe(b);
         return '<button class="row-btn" data-act="bean" data-id="' + esc(b.id) + '">' + C.beanThumb(b) + '<div class="r-body"><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc([b.tostador, C.ROASTS[b.tueste] ? 'tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', proc.id !== 'lavado' ? proc.nombre.toLowerCase() : ''].filter(Boolean).join(' · ')) + '</span>' +
-          (d != null || inv ? '<span class="r-s bean-meta">' + C.frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</span>' : '') +
-          '</div><span class="dot" style="--c:' + esc(C.beanColor(b)) + '"></span><span class="chev" aria-hidden="true">›</span></button>';
-      }).join('') : '<div class="empty" style="grid-column:1/-1"><p>Aún no tienes cafés guardados. Agrégalos para que la app ajuste temperatura y molienda al tueste y a la frescura.</p></div>') +
+          (C.frescura(b) || inv ? '<span class="r-s bean-meta">' + C.frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</span>' : '') +
+          '</div><span class="chev" aria-hidden="true">' + C.icon('chev') + '</span></button>';
+      }).join('') + '</div>' : '<div class="empty">' + C.icon('bean') + '<h3>Sin cafés</h3><p>Agrega tu bolsa para ajustar temperatura y molienda.</p></div>') +
+      '</section>' +
+
+      '<section><h3 class="sec-title">Preferencias</h3><div class="list">' +
+      '<div class="list-row"><span>Tema</span><div class="seg" id="theme-seg">' + [['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, n]) => '<button data-theme="' + k + '" aria-pressed="' + (set.theme === k) + '">' + n + '</button>').join('') + '</div></div>' +
+      sw('sound', 'Sonido al cambiar de paso') + sw('vibrate', 'Vibración') + sw('wake', 'Pantalla siempre encendida') +
       '</div></section>' +
 
-      '<section><div class="sec-head"><h3>Preferencias</h3></div><div class="card">' +
-      '<div class="field" style="padding-bottom:12px"><span class="label">Tema</span><div class="seg" id="theme-seg">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, n]) => '<button data-theme="' + k + '" aria-pressed="' + (set.theme === k) + '">' + n + '</button>').join('') + '</div></div>' +
-      '<label class="switch"><span>Sonido en el temporizador<small>Un aviso al cambiar de paso</small></span><input type="checkbox" data-pref="sound" ' + (set.sound ? 'checked' : '') + '></label>' +
-      '<label class="switch"><span>Vibración<small>Solo en teléfonos que lo permiten</small></span><input type="checkbox" data-pref="vibrate" ' + (set.vibrate ? 'checked' : '') + '></label>' +
-      '<label class="switch"><span>Mantener pantalla encendida<small>Mientras preparas, para no tocarla con las manos mojadas</small></span><input type="checkbox" data-pref="wake" ' + (set.wake ? 'checked' : '') + '></label>' +
-      '</div></section>' +
+      '<section><h3 class="sec-title">Datos</h3><div class="list">' +
+      row('export', 'download', 'Descargar respaldo', '') +
+      '<label class="row-btn" style="cursor:pointer"><span class="row-ico" aria-hidden="true">' + C.icon('upload') + '</span><div class="r-body"><span class="r-v">Importar respaldo</span></div><input type="file" accept="application/json,.json" id="imp" class="sr"></label>' +
+      '<button class="row-btn danger-row" data-act="wipe"><span class="row-ico" aria-hidden="true">' + C.icon('trash') + '</span><div class="r-body"><span class="r-v">Borrar todo</span></div></button>' +
+      '</div><p class="foot-note">Tus datos viven solo en este dispositivo.</p></section>' +
 
-      '<section><div class="sec-head"><h3>Tus datos</h3></div><div class="card stack-s">' +
-      '<p class="hint">Todo se guarda solo en este dispositivo: no hay cuenta ni servidor. Haz un respaldo de vez en cuando, o para pasar tus datos a otro teléfono.</p>' +
-      '<div class="grid2"><button class="btn soft" data-act="export">Descargar respaldo</button><label class="btn ghost" style="cursor:pointer">Importar respaldo<input type="file" accept="application/json,.json" id="imp" class="sr"></label></div>' +
-      '<button class="btn danger" data-act="wipe">Borrar todo y empezar de cero</button></div></section>' +
-
-      '<section class="fuente"><div class="sec-head"><h3 style="color:var(--ink)">Acerca de</h3></div><p>Bitácora de Café · versión 1.0. Las recetas populares están adaptadas de fuentes públicas (cada una indica la suya). Temperaturas, moliendas y clics son puntos de partida: cada molino, cada tueste y cada agua se desvían un poco. Calibra con tu primer café y anota qué funciona.</p>' +
-      '<p style="margin-top:8px">¿Instalarla como app? En el teléfono, abre esta página y usa "Agregar a pantalla de inicio" (iPhone: botón compartir; Android: menú ⋮).</p></section>' +
+      C.detalles('Acerca de', '<p class="perfil">Bitácora de Café · versión 1.0. Las recetas están adaptadas de fuentes públicas (cada una indica la suya). Temperaturas, moliendas y clics son puntos de partida: cada molino, cada tueste y cada agua se desvían un poco. Calibra con tu primer café y anota qué funciona.</p>' +
+        '<p class="perfil">Para instalarla: abre esta página en el teléfono y usa "Agregar a pantalla de inicio" (iPhone: botón compartir; Android: menú del navegador).</p>') +
       '</div>';
   }
 

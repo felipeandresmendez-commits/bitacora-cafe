@@ -26,7 +26,10 @@
     renderTabs();
     C.views[id].render();
     if (!(opts && opts.keepScroll)) window.scrollTo(0, 0);
-    document.title = TABS.find((t) => t.id === id).nombre + ' · Bitácora de Café';
+    const nombre = TABS.find((t) => t.id === id).nombre;
+    document.title = nombre + ' · Bitácora de Café';
+    C.$('#nav-title').textContent = nombre;
+    onScroll();
   }
 
   C.go = (id) => {
@@ -45,6 +48,12 @@
       if (v && v[type]) v[type](e);
     };
   }
+
+  /* Barra de navegación estilo iOS: el título pequeño aparece al pasar el título grande */
+  function onScroll() {
+    document.body.classList.toggle('scrolled', window.scrollY > 44);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
 
   function init() {
     C.store.load();

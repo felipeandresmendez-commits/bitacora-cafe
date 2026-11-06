@@ -54,6 +54,8 @@ function auditPage(label) {
 
   /* Selector de molinos (lista completa) */
   await go('preparar');
+  /* Como una persona: lleva la fila al centro (fuera de la barra flotante) y tócala */
+  await page.evaluate(() => document.querySelector('[data-act="pick-grinder"]').scrollIntoView({ block: 'center' }));
   await page.click('[data-act="pick-grinder"]');
   await wait(450);
   await audit('selector de molinos');

@@ -10,14 +10,12 @@
     const st = S();
     const fav = st.favorites.includes(rec.id);
     const m = C.method(rec.metodo);
-    const meta = ['1:' + num(rec.ratio, 1), rec.temp != null ? rec.temp + ' °C' : 'agua fría', C.duracion(rec.fin), (rec.autor || '')];
-    return '<div class="opt-wrap"><button class="opt" data-act="' + o.act + '" data-id="' + esc(rec.id) + '" aria-pressed="' + !!o.selected + '" style="padding-right:50px">' +
+    const meta = ['1:' + num(rec.ratio, 1), rec.temp != null ? rec.temp + ' °C' : 'frío', C.duracion(rec.fin)];
+    return '<div class="opt-wrap"><button class="opt" data-act="' + esc(o.act) + '" data-id="' + esc(rec.id) + '" aria-pressed="' + !!o.selected + '">' +
       '<div class="opt-top"><span class="opt-name">' + esc(rec.nombre) + '</span>' +
-      (rec.custom ? '<span class="badge acc">Mía</span>' : rec.popular ? '<span class="badge">Popular</span>' : rec.builtIn ? '<span class="badge">Oficial</span>' : '') +
-      (o.showMethod ? '<span class="badge">' + esc(m.tag) + '</span>' : '') + '</div>' +
-      '<div class="opt-sub">' + esc(rec.desc || '') + '</div>' +
-      '<div class="rmeta" style="margin-top:8px">' + meta.filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div></button>' +
-      '<button class="fav" data-act="fav" data-id="' + esc(rec.id) + '" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Quitar de favoritas' : 'Marcar como favorita') + '">' + (fav ? '★' : '☆') + '</button></div>';
+      (rec.custom ? '<span class="badge acc">Mía</span>' : '') + (o.showMethod ? '<span class="badge">' + esc(m.tag) + '</span>' : '') + '</div>' +
+      '<div class="rmeta">' + meta.map((x) => '<span>' + esc(x) + '</span>').join('') + (rec.autor ? '<span class="who">' + esc(rec.autor) + '</span>' : '') + '</div></button>' +
+      '<button class="fav" data-act="fav" data-id="' + esc(rec.id) + '" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Quitar de favoritas' : 'Marcar como favorita') + '">' + C.icon(fav ? 'starFill' : 'star') + '</button></div>';
   };
 
   C.toggleFav = (id) => {
@@ -53,12 +51,12 @@
     }
     let h = '';
     if (ui.metodo) {
-      h += '<div class="cards-grid stack-s">' + list.map((r) => C.recipeCard(r, { act: 'open' })).join('') + '</div>';
+      h += '<div class="list cards-grid">' + list.map((r) => C.recipeCard(r, { act: 'open' })).join('') + '</div>';
     } else {
       C.METHODS.forEach((m) => {
         const items = list.filter((r) => r.metodo === m.id);
         if (!items.length) return;
-        h += '<div><div class="group-title">' + esc(m.nombre) + ' · ' + items.length + '</div><div class="cards-grid stack-s">' + items.map((r) => C.recipeCard(r, { act: 'open' })).join('') + '</div></div>';
+        h += '<section><h3 class="group-title">' + esc(m.nombre) + ' <span>' + items.length + '</span></h3><div class="list cards-grid">' + items.map((r) => C.recipeCard(r, { act: 'open' })).join('') + '</div></section>';
       });
     }
     return '<div class="stack">' + h + '</div>';
@@ -68,10 +66,10 @@
     const view = C.$('#view');
     C.applyAccent(null);
     const chips = '<button class="chip" data-act="mfiltro" data-id="" aria-pressed="' + (ui.metodo === '') + '">Todos</button>' +
-      C.METHODS.map((m) => '<button class="chip" data-act="mfiltro" data-id="' + m.id + '" aria-pressed="' + (ui.metodo === m.id) + '">' + esc(m.tag) + '</button>').join('');
+      C.METHODS.map((m) => '<button class="chip" data-act="mfiltro" data-id="' + esc(m.id) + '" aria-pressed="' + (ui.metodo === m.id) + '">' + esc(m.tag) + '</button>').join('');
     const seg = [['todas', 'Todas'], ['populares', 'Populares'], ['favoritas', 'Favoritas'], ['mias', 'Mías']];
     view.innerHTML =
-      '<div class="view-head"><div><span class="eyebrow">Biblioteca</span><h1>Recetas</h1></div><button class="btn" data-act="new">+ Nueva</button></div>' +
+      '<div class="view-head"><div><h1>Recetas</h1><p class="subtitle">' + C.allRecipes(S()).length + ' en tu biblioteca</p></div><button class="icon-btn accent" data-act="new" aria-label="Nueva receta">' + C.icon('plus') + '</button></div>' +
       '<div class="stack">' +
       '<div class="stack-s">' +
       '<div class="search">' + C.icon('search') + '<input class="in" id="rq" type="search" placeholder="Buscar receta, autor o método" value="' + esc(ui.q) + '" aria-label="Buscar receta"></div>' +
@@ -88,29 +86,29 @@
     const u = rec.metodo === 'coldbrew' ? 'ml' : 'g';
     const fuente = rec.fuente ? (rec.fuente.url ? '<a href="' + esc(rec.fuente.url) + '" target="_blank" rel="noopener">' + esc(rec.fuente.txt) + '</a>' : esc(rec.fuente.txt)) : '';
     let body = '<div class="stack">' +
-      '<div><p>' + esc(rec.desc || '') + '</p>' +
-      (rec.perfil ? '<p class="perfil"><b>En taza:</b> ' + esc(rec.perfil) + (rec.ideal ? '<br><b>Ideal para:</b> ' + esc(rec.ideal) : '') + '</p>' : '') +
-      '<div class="rmeta" style="margin-top:8px"><span>' + esc(C.method(rec.metodo).nombre) + '</span>' + (rec.autor ? '<span>' + esc(rec.autor) + '</span>' : '') + (rec.tipo ? '<span>' + esc(rec.tipo) + '</span>' : '') + '</div></div>' +
+      '<div class="cata"><p class="cata-who">' + esc(C.method(rec.metodo).nombre) + (rec.autor ? ' · ' + esc(rec.autor) : '') + '</p>' +
+      (rec.perfil ? '<dl><dt>En taza</dt><dd>' + esc(rec.perfil) + '</dd>' + (rec.ideal ? '<dt>Ideal para</dt><dd>' + esc(rec.ideal) + '</dd>' : '') + '</dl>' : '<p>' + esc(rec.desc || '') + '</p>') + '</div>' +
       '<div class="nums">' +
-      '<div class="num"><span class="v">' + num(rec.dosis, 1) + '<small>g</small></span><span class="k">Café base</span></div>' +
-      '<div class="num"><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="k">' + esc(C.method(rec.metodo).aguaLabel) + '</span></div>' +
-      '<div class="num"><span class="v">1:' + num(rec.ratio, 1) + '</span><span class="k">Relación</span></div>' +
-      '<div class="num"><span class="v">' + (rec.temp != null ? esc(rec.temp) + '<small>°C</small>' : '<small style="margin:0;font-size:18px">Agua fría</small>') + '</span><span class="k">Temperatura</span></div>' +
-      '<div class="num"><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + '</small></span><span class="k">En tu ' + esc(grinder.nombre) + '</span></div>' +
-      '<div class="num"><span class="v">' + C.duracion(rec.fin) + '</span><span class="k">Tiempo total</span></div></div>' +
-      '<div><h3 style="margin-bottom:8px">Paso a paso</h3><ol class="pasos">' +
+      '<div class="num big"><span class="k">' + C.icon('grinder') + esc(grinder.nombre) + '</span><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + '</small></span></div>' +
+      '<div class="num"><span class="k">Café</span><span class="v">' + num(rec.dosis, 1) + '<small>g</small></span></div>' +
+      '<div class="num"><span class="k">' + esc(C.method(rec.metodo).aguaLabel) + '</span><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="r">1:' + num(rec.ratio, 1) + '</span></div>' +
+      '<div class="num"><span class="k">Temperatura</span><span class="v">' + (rec.temp != null ? esc(rec.temp) + '<small>°C</small>' : '<small class="solo">Fría</small>') + '</span></div>' +
+      '<div class="num"><span class="k">Tiempo</span><span class="v">' + C.duracion(rec.fin) + '</span></div></div>' +
+      '<ol class="pasos" aria-label="Paso a paso">' +
       r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? esc(p.total) + ' ' + u : '') + '</span></li>').join('') +
-      '</ol></div>' +
-      ((rec.tips && rec.tips.length) ? '<div><h3 style="margin-bottom:8px">Consejos</h3><div class="panel"><ul class="lista">' + rec.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></div></div>' : '') +
-      (fuente ? '<p class="fuente">Fuente: ' + fuente + '</p>' : '') +
-      (rec.builtIn ? '<p class="hint">Receta de la biblioteca oficial: no se puede borrar ni modificar. Duplícala para crear tu versión.</p>' : '') + '</div>';
+      '</ol>' +
+      C.detalles('Detalles',
+        (rec.desc ? '<div class="more-sec"><h4>Sobre la receta</h4><p class="perfil">' + esc(rec.desc) + '</p></div>' : '') +
+        ((rec.tips && rec.tips.length) ? '<div class="more-sec"><h4>Consejos</h4><ul class="lista">' + rec.tips.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></div>' : '') +
+        (fuente ? '<p class="fuente">Fuente: ' + fuente + '</p>' : '') +
+        (rec.builtIn ? '<p class="fuente">Receta de la biblioteca oficial: no se puede borrar ni modificar. Duplícala para crear tu versión.</p>' : '')) + '</div>';
     const fav = st.favorites.includes(rec.id);
     const foot = rec.custom
       ? '<button class="btn ghost" data-d="edit">Editar</button><button class="btn" data-d="use">Usar receta</button>'
-      : '<button class="btn ghost" data-d="copy">Duplicar y editar</button><button class="btn" data-d="use">Usar receta</button>';
+      : '<button class="btn ghost" data-d="copy">' + C.icon('copy') + 'Duplicar</button><button class="btn" data-d="use">Usar receta</button>';
     C.sheet.open({
       title: rec.nombre, full: true, body, foot,
-      headExtra: '<button class="fav" data-d="fav" aria-pressed="' + fav + '" aria-label="Favorita">' + (fav ? '★' : '☆') + '</button>',
+      headExtra: '<button class="fav" data-d="fav" aria-pressed="' + fav + '" aria-label="Favorita">' + C.icon(fav ? 'starFill' : 'star') + '</button>',
       onMount(s) {
         s.el.addEventListener('click', (e) => {
           const b = e.target.closest('[data-d]');
@@ -119,7 +117,7 @@
           if (a === 'fav') {
             C.toggleFav(rec.id);
             const on = S().favorites.includes(rec.id);
-            b.setAttribute('aria-pressed', on); b.textContent = on ? '★' : '☆';
+            b.setAttribute('aria-pressed', on); b.innerHTML = C.icon(on ? 'starFill' : 'star');
             refreshList();
           } else if (a === 'use') {
             useRecipe(rec); s.close();

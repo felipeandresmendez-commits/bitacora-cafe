@@ -9,7 +9,7 @@ Reglas de producción para trabajar en este repositorio. Son **obligatorias**: s
 - Persistencia **solo en el dispositivo**: `localStorage`, clave `bitacora-cafe.v1` (`js/store.js`). No hay backend, cuentas ni base de datos.
 - Offline con `sw.js` (lista `CORE` + `VERSION`) y `manifest.webmanifest`.
 - Estilos en un solo archivo `css/styles.css` con tokens CSS (`--accent`, `--surface`, `--tab-h`, `--safe-b`…), tema claro/oscuro automático.
-- Fuentes externas: Google Fonts (único origen de terceros permitido hoy).
+- Sin orígenes de terceros: tipografía del sistema (SF Pro en Apple), sin Google Fonts. Diseño documentado en `DESIGN.md`.
 - Servidor local: `python3 -m http.server 5180` (configurado en `.claude/launch.json`).
 
 | Archivo | Responsabilidad |
@@ -55,7 +55,7 @@ Hoy **no hay backend**. Si se introduce Supabase, Firebase, funciones serverless
 - **Funciones/API propias**: autenticar y autorizar en el servidor; nunca confiar en un `userId` enviado por el cliente.
 - Suscripciones/pagos: el estado "premium" se decide **en el servidor** (webhook verificado con firma), jamás por un flag en `localStorage`.
 - Toda nueva conexión externa debe añadirse explícitamente al filtro de `sw.js` y documentarse aquí.
-- Google Fonts: con varios ejes (`opsz,wght`) cada variante va como tupla completa (`opsz,wght@12..96,500;12..96,700`); si no, la API responde 400 y la app cae a fuentes del sistema sin avisar.
+- No cargar fuentes ni scripts externos: la app usa la tipografía del sistema y debe funcionar 100 % offline.
 
 ### 1.3 Validación y sanitización de inputs
 Todo dato que entra por el usuario — **recetas, gramos, ratio, temperatura, tiempos, pasos, nombres de café, notas, valoraciones, fotos y archivos de respaldo importados** — se valida con un esquema estricto **antes** de guardarse en el estado o en `localStorage`:

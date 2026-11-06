@@ -18,18 +18,18 @@
     if (theme === 'light' || theme === 'dark') r.setAttribute('data-theme', theme);
     else r.removeAttribute('data-theme');
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', C.isDark() ? '#0E1512' : '#E8ECEA');
+    if (m) m.setAttribute('content', C.isDark() ? '#000000' : '#F5F4F1');
   };
 
   C.beanColor = (bean) => {
     const i = bean && Number.isInteger(bean.color) ? bean.color : -1;
     const list = C.isDark() ? C.ACCENTS_DARK : C.ACCENTS;
-    return i >= 0 && list[i] ? list[i] : (C.isDark() ? '#5CC7B3' : '#17786A');
+    return i >= 0 && list[i] ? list[i] : (C.isDark() ? '#8E8A84' : '#A39E96');
   };
+  /* El acento de la app es siempre cobre (solo estados activos y acción principal). El color de cada café
+     queda como un punto junto a su foto: se expone como --bean para quien lo necesite. */
   C.applyAccent = (bean) => {
-    const col = C.beanColor(bean);
-    document.documentElement.style.setProperty('--accent', col);
-    document.documentElement.style.setProperty('--on-accent', C.isDark() ? '#0E1512' : '#FFFFFF');
+    document.documentElement.style.setProperty('--bean', C.beanColor(bean));
   };
 
   /* ---------- Íconos ---------- */
@@ -44,9 +44,30 @@
     back: '<path d="M15 5l-7 7 7 7"/>',
     play: '<path d="M8 5l11 7-11 7z"/>',
     sound: '<path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/>',
-    mute: '<path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
+    mute: '<path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
+    chev: '<path d="M9.5 6l6 6-6 6"/>',
+    down: '<path d="M6 9.5l6 6 6-6"/>',
+    minus: '<path d="M5 12h14"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    grinder: '<path d="M7 9h10l-1.2 9.2a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/><path d="M12 4V2.5M12 2.5h4.5"/>',
+    bean: '<ellipse cx="12" cy="12" rx="6" ry="8.5" transform="rotate(35 12 12)"/><path d="M8.6 17.2c2.6-2.4 1.2-5.9 3.4-8 1-1 2.2-1.4 3.4-1.6"/>',
+    compass: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2l-1.6 4-4 1.6 1.6-4z"/>',
+    alert: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4M12 16.8v.2"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+    starFill: '<path fill="currentColor" d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>',
+    drop: '<path d="M12 3.5c3.2 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.3-6 5.5-10z"/>',
+    upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+    download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+    trash: '<path d="M5 7h14M10 7V5h4v2M7 7l.8 11.2a2 2 0 0 0 2 1.8h4.4a2 2 0 0 0 2-1.8L17 7"/>'
   };
-  C.icon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>';
+  /* Íconos dibujados, un solo trazo (1,75) y puntas redondas; nunca glifos Unicode */
+  C.icon = (n) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || '') + '</svg>';
+
+  /* Bloque plegable "Detalles": lo explicativo queda a un toque, sin perder información */
+  C.detalles = (titulo, html) =>
+    '<details class="more"><summary><span>' + esc(titulo) + '</span>' + C.icon('down') + '</summary><div class="more-body">' + html + '</div></details>';
 
   /* ---------- Avisos ---------- */
   let toastT;
@@ -71,6 +92,7 @@
       el.setAttribute('aria-modal', 'true');
       el.setAttribute('aria-label', opt.title || 'Diálogo');
       el.innerHTML =
+        (opt.full ? '' : '<div class="grabber" aria-hidden="true"></div>') +
         '<div class="sheet-head">' +
         (opt.full ? '<button class="icon-btn" data-sheet-close aria-label="Volver">' + C.icon('back') + '</button>' : '') +
         '<h2>' + esc(opt.title || '') + '</h2>' +
@@ -140,12 +162,12 @@
   C.stars = (n, readonly) => {
     n = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
     if (readonly) {
-      let r = '<span class="stars ro" role="img" aria-label="' + (n || 0) + ' de 5 estrellas">';
-      for (let i = 1; i <= 5; i++) r += '<i class="' + (i <= n ? 'on' : '') + '" aria-hidden="true">★</i>';
+      let r = '<span class="stars ro" role="img" aria-label="' + n + ' de 5 estrellas">';
+      for (let i = 1; i <= 5; i++) r += '<i class="' + (i <= n ? 'on' : '') + '">' + C.icon(i <= n ? 'starFill' : 'star') + '</i>';
       return r + '</span>';
     }
     let h = '<span class="stars" role="group" aria-label="Valoración">';
-    for (let i = 1; i <= 5; i++) h += '<button type="button" data-star="' + i + '" class="' + (i <= n ? 'on' : '') + '" aria-label="' + i + (i === 1 ? ' estrella' : ' estrellas') + '">★</button>';
+    for (let i = 1; i <= 5; i++) h += '<button type="button" data-star="' + i + '" class="' + (i <= n ? 'on' : '') + '" aria-label="' + i + (i === 1 ? ' estrella' : ' estrellas') + '">' + C.icon(i <= n ? 'starFill' : 'star') + '</button>';
     return h + '</span>';
   };
 

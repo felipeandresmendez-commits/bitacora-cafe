@@ -5,24 +5,19 @@
   const S = () => C.store.get();
   const ui = { metodo: '' };
 
-  function stats(brews) {
+  /* Resumen en una línea (subtítulo): total y media de valoración */
+  function resumen(brews) {
     const rated = brews.filter((b) => b.rating);
-    const avg = rated.length ? rated.reduce((a, b) => a + b.rating, 0) / rated.length : null;
-    const count = {};
-    brews.forEach((b) => { count[b.metodo] = (count[b.metodo] || 0) + 1; });
-    const top = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
-    const semana = brews.filter((b) => Date.now() - new Date(b.ts).getTime() < 7 * 86400000).length;
-    return '<div class="stats"><div class="stat"><b>' + semana + '</b><span>Esta semana</span></div><div class="stat"><b>' + (avg ? '★ ' + num(avg, 1) : '–') + '</b><span>Valoración media</span></div><div class="stat"><b style="font-size:17px;line-height:1.7">' + (top ? esc(C.method(top).tag) : '–') + '</b><span>Más usado</span></div></div>';
+    const avg = rated.length ? rated.reduce((x, b) => x + b.rating, 0) / rated.length : null;
+    return [brews.length + (brews.length === 1 ? ' preparación' : ' preparaciones'), avg ? 'media ' + num(avg, 1) : ''].filter(Boolean).join(' · ');
   }
 
   function card(b) {
-    const tags = (b.tags || []).map((t) => { const x = C.TAGS.find((y) => y[0] === t); return x ? '<span>' + x[1] + '</span>' : ''; }).join('');
+    const d = b.diagnostico ? C.byId(C.DIAGS, b.diagnostico) : null;
     return '<button class="opt" data-act="open" data-id="' + esc(b.id) + '">' +
-      '<div class="opt-top"><span class="opt-name">' + esc(b.nombre) + '</span><span class="badge">' + esc(C.method(b.metodo).tag) + '</span>' + (b.diagnostico ? '<span class="badge">' + esc((C.byId(C.DIAGS, b.diagnostico) || {}).nombre || '') + '</span>' : '') + (b.rating ? '<span style="margin-left:auto">' + C.stars(b.rating, true) + '</span>' : '') + '</div>' +
-      '<div class="opt-sub">' + esc(C.fechaCorta(b.ts)) + (b.beanNombre ? ' · ' + esc(b.beanNombre) : '') + '</div>' +
-      '<div class="mono hint" style="margin-top:4px">' + esc(C.resumenSnap(b)) + '</div>' +
-      (tags ? '<div class="rmeta" style="margin-top:8px">' + tags + '</div>' : '') +
-      (b.notas ? '<div class="hint" style="margin-top:6px">' + esc(b.notas.length > 110 ? b.notas.slice(0, 110) + '…' : b.notas) + '</div>' : '') +
+      '<div class="opt-top"><span class="opt-name">' + esc(b.nombre) + '</span>' + (b.rating ? C.stars(b.rating, true) : '') + '</div>' +
+      '<div class="opt-sub">' + esc(C.fechaCorta(b.ts)) + ' · ' + esc(C.method(b.metodo).tag) + (b.beanNombre ? ' · ' + esc(b.beanNombre) : '') + '</div>' +
+      '<div class="rmeta"><span>' + esc(C.resumenSnap(b)) + '</span></div>' + (d ? '<div class="diag-tag d-' + esc(d.id) + '">' + esc(d.nombre) + '</div>' : '') +
       '</button>';
   }
 
@@ -32,13 +27,13 @@
     C.applyAccent(null);
     const used = [...new Set(st.brews.map((b) => b.metodo))];
     const list = st.brews.filter((b) => !ui.metodo || b.metodo === ui.metodo);
-    let h = '<div class="view-head"><div><span class="eyebrow">' + st.brews.length + (st.brews.length === 1 ? ' preparación' : ' preparaciones') + '</span><h1>Bitácora</h1></div><button class="btn" data-act="add">+ Registrar</button></div>';
+    let h = '<div class="view-head"><div><h1>Bitácora</h1><p class="subtitle">' + esc(resumen(st.brews)) + '</p></div><button class="icon-btn accent" data-act="add" aria-label="Registrar preparación">' + C.icon('plus') + '</button></div>';
     if (!st.brews.length) {
-      h += '<div class="empty"><h3>Tu bitácora está vacía</h3><p>Cada vez que termines una preparación podrás anotar cómo quedó. Con el tiempo verás qué ajustes funcionan mejor con cada café.</p><div style="margin-top:14px"><button class="btn" data-act="go-prep">Preparar un café</button></div></div>';
+      h += '<div class="empty">' + C.icon('log') + '<h3>Sin preparaciones</h3><p>Al terminar una taza, regístrala aquí.</p><button class="btn" data-act="go-prep">Preparar un café</button></div>';
     } else {
-      h += '<div class="stack">' + stats(st.brews);
+      h += '<div class="stack">';
       if (used.length > 1) h += '<div class="chips hscroll"><button class="chip" data-act="mf" data-id="" aria-pressed="' + (ui.metodo === '') + '">Todos</button>' + used.map((m) => '<button class="chip" data-act="mf" data-id="' + esc(m) + '" aria-pressed="' + (ui.metodo === m) + '">' + esc(C.method(m).tag) + '</button>').join('') + '</div>';
-      h += '<div class="cards-grid stack-s">' + list.map(card).join('') + '</div></div>';
+      h += '<div class="list cards-grid">' + list.map(card).join('') + '</div></div>';
     }
     view.innerHTML = h;
   }

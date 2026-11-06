@@ -18,3 +18,7 @@ dist/
 # Herramientas locales
 .impeccable/hook.cache.json
 graphify-out/
+
+# Evidencia de revisión de diseño (capturas locales)
+.impeccable/review/
+.impeccable/build/
