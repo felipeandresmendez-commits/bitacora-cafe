@@ -23,18 +23,36 @@ const segundoVertido = (r) => r.pasos.filter((p) => p.kind === 'pour')[1].t;
 ok('muy fresco: el bloom llega a 60 s (antes 45 s)', segundoVertido(base) === 45 && segundoVertido(fresco) === 60);
 ok('muy fresco: avisa CO₂ y agitar', fresco.notas.some((n) => n.includes('CO₂')));
 ok('óptimo: sin cambios respecto a la receta', segundoVertido(optimo) === 45 && optimo.temp === base.temp && optimo.um === base.um);
-ok('perdiendo aromáticos: más fino y +1 °C', viejo.um < base.um && viejo.temp === Math.min(100, base.temp + 1));
+const c46 = calc('v60-46-clasico', { tueste: 'medio' }), c46v = calc('v60-46-clasico', { tueste: 'medio', fechaTueste: hace(45) });
+ok('perdiendo aromáticos: molienda más fina y +1 °C dentro de la banda', viejo.um < base.um && c46v.temp === c46.temp + 1);
 ok('perdiendo aromáticos: sugiere acortar el ratio', viejo.notas.some((n) => n.includes('acorta el ratio')));
 ok('bloom fresco en inmersión no mueve pasos, sugiere agitar', calc('french-hoffmann', { fechaTueste: hace(1) }).notas.some((n) => n.includes('Agita')));
 ok('bloom fresco tope +20 s (Switch: 30 s → 50 s)', segundoVertido(calc('switch-kasuya-devil', { fechaTueste: hace(1) })) === 50);
 
-/* ---------- Proceso ---------- */
-const T = (proceso) => calc('v60-hoffmann-1taza', { tueste: 'medio', proceso }).temp;
-ok('lavado = temperatura de la receta (95 °C)', T('lavado') === 95);
-ok('honey −2 °C', T('honey') === 93);
-ok('natural −3 °C', T('natural') === 92);
-ok('anaeróbico −4 °C', T('anaerobico') === 91);
-ok('el antiguo "fermentado: true" cuenta como anaeróbico', calc('v60-hoffmann-1taza', { tueste: 'medio', fermentado: true }).temp === 91);
+/* ---------- Temperatura dinámica: depende del café, no de un valor fijo ---------- */
+const hot = C.RECIPES.filter((rc) => rc.temp != null);
+const within = (pred, lo, hi) => hot.every((rc) => { const t = calc(rc.id, pred).temp; return t >= lo && t <= hi; });
+ok('naturales (todos los tuestes): 88–91 °C en cualquier receta', ['claro', 'medio', 'oscuro'].every((t) => within({ tueste: t, proceso: 'natural' }, 88, 91)));
+ok('fermentados / anaeróbicos: 88–91 °C en cualquier receta', ['claro', 'medio', 'oscuro'].every((t) => within({ tueste: t, proceso: 'anaerobico' }, 88, 91)));
+ok('el antiguo "fermentado: true" cuenta como anaeróbico (88–91 °C)', within({ tueste: 'medio', fermentado: true }, 88, 91));
+ok('perfil chocolate / caramelo (lavado medio): 92–93 °C', within({ tueste: 'medio', notas: 'Chocolate amargo · Caramelo' }, 92, 93));
+ok('perfil cocoa / azúcar morena: 92–93 °C', within({ tueste: 'medio', notas: 'Mandarina · Cocoa · Azúcar morena' }, 92, 93));
+ok('lavado claro etíope: 94–96 °C', within({ tueste: 'claro', nombre: 'Etiopía Guji', detalle: 'Oromía, Etiopía' }, 94, 96));
+ok('los cafés de ejemplo caen en su banda', ['seed-cheraka', 'seed-limu'].every((id) => within(C.SEED_BEANS.find((b) => b.id === id), 94, 96)) &&
+  ['seed-tarrazu', 'seed-qawale', 'seed-huila'].every((id) => within(C.SEED_BEANS.find((b) => b.id === id), 92, 93)) && within(C.SEED_BEANS.find((b) => b.id === 'seed-wineyeast'), 88, 91));
+ok('honey: 90–93 °C', within({ tueste: 'medio', proceso: 'honey' }, 90, 93));
+ok('tueste oscuro lavado: 89–92 °C', within({ tueste: 'oscuro' }, 89, 92));
+const TP = (id, bean) => calc(id, bean).temp;
+ok('mismo café y receta: natural < honey < lavado', TP('v60-hoffmann-1taza', { tueste: 'medio', proceso: 'natural' }) < TP('v60-hoffmann-1taza', { tueste: 'medio', proceso: 'honey' }) && TP('v60-hoffmann-1taza', { tueste: 'medio', proceso: 'honey' }) <= TP('v60-hoffmann-1taza', { tueste: 'medio' }));
+ok('tueste claro ≥ medio ≥ oscuro en un lavado', TP('v60-46-clasico', { tueste: 'claro' }) >= TP('v60-46-clasico', { tueste: 'medio' }) && TP('v60-46-clasico', { tueste: 'medio' }) >= TP('v60-46-clasico', { tueste: 'oscuro' }));
+ok('ya no es un 100 °C fijo: ninguna combinación pasa de 96 °C', hot.every((rc) => [null, { tueste: 'claro', nombre: 'Etiopía' }, { tueste: 'medio' }, { tueste: 'oscuro' }, { tueste: 'claro', proceso: 'honey' }].every((b) => calc(rc.id, b).temp <= 96)));
+ok('sin café: la receta, con el agua hirviendo templada a 95 °C (Ultimate 100 → 95; Kasuya 93)', TP('v60-hoffmann-ultimate', null) === 95 && TP('v60-46-clasico', null) === 93);
+ok('la receta empuja dentro de la banda (Hoffmann > Kasuya con el mismo café)', TP('v60-hoffmann-ultimate', { tueste: 'claro', nombre: 'Etiopía' }) > TP('v60-46-clasico', { tueste: 'claro', nombre: 'Etiopía' }));
+ok('el perfil de sabor ajusta dentro de la banda sin salirse', calc('v60-46-clasico', { tueste: 'claro', nombre: 'Etiopía' }, 'c3s').tempBanda.join('-') === '94-96');
+const dulceT = C.compute({ recipe: rec('v60-46-clasico'), dosis: 20, tune: 'dulce', grinder: C.grinder('c3s'), offset: 0, bean: { tueste: 'claro', nombre: 'Etiopía' } }).temp;
+const frutalT = C.compute({ recipe: rec('v60-46-clasico'), dosis: 20, tune: 'frutal', grinder: C.grinder('c3s'), offset: 0, bean: { tueste: 'claro', nombre: 'Etiopía' } }).temp;
+ok('"más dulce" sube y "más frutal" baja, siempre dentro de la banda', dulceT > frutalT && dulceT <= 96 && frutalT >= 94);
+ok('explica la temperatura en las notas', calc('v60-46-clasico', { tueste: 'claro', nombre: 'Etiopía' }).notas.some((n) => n.includes('banda de 94 a 96')));
 ok('cold brew sin temperatura no se toca', calc('cold-listo', { proceso: 'natural' }).temp === null);
 ok('el café semilla fermentado es anaeróbico', C.procesoDe(C.SEED_BEANS.find((b) => b.id === 'seed-wineyeast')).id === 'anaerobico');
 

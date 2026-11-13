@@ -19,6 +19,7 @@ Reglas de producción para trabajar en este repositorio. Son **obligatorias**: s
 | `js/store.js` | Estado, carga, `sanitize()`, export/import de respaldo |
 | `js/schema.js` | Esquemas estrictos (`C.schema`) para importar, cargar y guardar |
 | `js/ui.js` | Hojas modales, toasts, confirmaciones, íconos, gráfico, `resizeImage` |
+| `js/patron.js` | Patrones de vertido (vista desde arriba): geometría pura y visor SVG animado |
 | `js/view-*.js` | Vistas Preparar, Recetas, Bitácora, Equipo |
 | `js/cronometro.js` | Modo preparación (temporizador) y registro |
 
@@ -29,6 +30,9 @@ Convenciones: código y textos de UI en **español**; no introducir dependencias
 - Molinos nuevos: definir `rangos` por categoría (`C.GRIND_CATS`) en la **unidad real** que cuenta el barista; la curva (`puntos`) se deriva sola. Indicar `confianza: 'baja'` si no hay tabla del fabricante o guías coincidentes, y decirlo en la `nota`.
 - Cambiar la tabla de un molino existente altera lo que significa "Mi ajuste": sube `DATA_V` en `js/store.js` y agrega su valor anterior a 550 µm en la migración, para conservar el ajuste real del usuario.
 - Las recetas de `C.RECIPES` son la biblioteca oficial (`builtIn: true`): nunca se editan ni borran desde la app, solo se duplican. Cada una lleva `perfil` e `ideal` (mapa `NOTAS` en `data.js`).
+- Temperatura: nunca un valor fijo por receta. Con café elegido sale de `C.tempPerfil` (proceso, tueste, perfil de sabor y origen: naturales/fermentados 88–91 °C, chocolate/caramelo 92–93 °C, lavado claro etíope 94–96 °C) y la receta solo empuja ±2 °C dentro de la banda; sin café, la receta con el agua hirviendo templada a 95 °C. Tueste y proceso no llevan °C propios en `data.js`.
+- Métodos: `settings.favMetodo` (por defecto `v60`) y `settings.metodos` (fila principal). El favorito siempre existe y va primero (`sanitize`), la app abre en él (`store.openFavorite`) y todo pasa por `C.schema`.
+- Patrones de vertido: cada paso `pour`/`swirl`/`stir` de un goteador lleva `pat` (`C.PATRONES`, coherente con `C.PATRON_KIND`; el motor completa los que falten). El visor se dibuja con el reloj real (fracción = tiempo del paso / duración), se congela en pausa y con `prefers-reduced-motion` muestra el patrón completo quieto con flecha. No agregar animaciones CSS libres al visor. Los campos `corto` (flag de formato del ZP6) y `abrev` (nombre corto del molino) son distintos: no mezclarlos.
 - Cronómetro: el tiempo se calcula SIEMPRE con marcas de reloj (`Date.now()` − inicio − pausas); nunca sumar segundos en un intervalo. Al volver de segundo plano se repinta y se vuelve a pedir el Wake Lock.
 - Recetas nuevas: fuente verificable (`https://`) o marcarla como técnica genérica sin atribuirla a una persona; pasos con el formato del motor (`pour/swirl/stir/wait/press/end`, `to` acumulado de 0 a 1, terminar en `end` = `fin`). `tests/catalog.test.js` lo verifica.
 
@@ -122,11 +126,11 @@ node -e "const s=require('fs').readFileSync('sw.js','utf8');const l=[...s.matchA
 # 5. Búsqueda de secretos (sección 1.1) — debe salir vacía
 
 # 6. Pruebas de esquema y catálogo (receta × molino × perfil × tueste)
-node tests/schema.test.js && node tests/catalog.test.js && node tests/brain.test.js
+node tests/schema.test.js && node tests/catalog.test.js && node tests/brain.test.js && node tests/patron.test.js
 
 # 7. Si tocaste UI: prueba a 375 px en Chrome headless (servidor en :5180)
 #    npm i --prefix /tmp/cafe-test puppeteer-core@23   (una vez, fuera del proyecto)
-NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-375.test.js
+NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-375.test.js && NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-prep.test.js
 ```
 
 Además, para cualquier cambio de UI:

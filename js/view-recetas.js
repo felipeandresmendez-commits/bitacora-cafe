@@ -95,7 +95,7 @@
       '<div class="num"><span class="k">Temperatura</span><span class="v">' + (rec.temp != null ? esc(rec.temp) + '<small>°C</small>' : '<small class="solo">Fría</small>') + '</span></div>' +
       '<div class="num"><span class="k">Tiempo</span><span class="v">' + C.duracion(rec.fin) + '</span></div></div>' +
       '<ol class="pasos" aria-label="Paso a paso">' +
-      r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? esc(p.total) + ' ' + u : '') + '</span></li>').join('') +
+      r.pasos.map((p) => '<li class="' + (p.kind !== 'pour' ? 'soft' : '') + '"><span class="p-t">' + (p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + (p.pat && C.PATRONES[p.pat] ? '<span class="p-pat" title="' + esc(C.PATRONES[p.pat].desc) + '">' + C.patron.icon(p.pat) + esc(C.PATRONES[p.pat].nombre) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? esc(p.total) + ' ' + u : '') + '</span></li>').join('') +
       '</ol>' +
       C.detalles('Detalles',
         (rec.desc ? '<div class="more-sec"><h4>Sobre la receta</h4><p class="perfil">' + esc(rec.desc) + '</p></div>' : '') +
@@ -196,7 +196,7 @@
     /* Los vertidos se editan en gramos acumulados, calculados con la dosis y relación de partida */
     const w0 = water0();
     m.steps = base.steps.map((s) => ({
-      kind: s.kind, t: s.t, dur: s.dur,
+      kind: s.kind, t: s.t, dur: s.dur, pat: s.pat,
       text: s.text && s.text.includes('{to}') ? '' : s.text || '',
       g: s.kind === 'pour' ? Math.round(s.to * w0) : 0
     }));
@@ -358,6 +358,7 @@
             let dur = s.dur != null ? s.dur : defDur;
             if (s.kind === 'pour') dur = Math.min(40, Math.max(5, next ? next.t - s.t : 15));
             const o2 = { kind: s.kind, t: s.t, dur, text: s.text || '' };
+            if (s.pat) o2.pat = s.pat;
             if (s.kind === 'pour') o2.to = Math.min(1, Math.round((s.g / water) * 10000) / 10000);
             return o2;
           });

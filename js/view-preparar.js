@@ -22,11 +22,59 @@
   const waterUnit = (rec) => (rec.metodo === 'coldbrew' ? 'ml' : 'g');
 
   /* ---------- Piezas ---------- */
+  /* Fila principal: solo los métodos fijados (el favorito primero y marcado con estrella). El método elegido
+     siempre se ve, aunque no esté fijado. El resto está detrás del botón "···". */
   function methodTiles(sel) {
+    const cfg = S().settings;
+    const ids = cfg.metodos.slice();
+    if (!ids.includes(sel)) ids.push(sel);
     return '<div class="tiles" role="group" aria-label="Método de extracción">' +
-      C.METHODS.map((m) =>
-        '<button class="tile" data-act="method" data-id="' + esc(m.id) + '" data-k="m-' + esc(m.id) + '" aria-pressed="' + (m.id === sel) + '" title="' + esc(m.familia) + '">' + esc(m.nombre) + '</button>'
-      ).join('') + '</div>';
+      ids.map((id) => {
+        const m = C.method(id), fav = id === cfg.favMetodo;
+        return '<button class="tile' + (fav ? ' is-fav' : '') + '" data-act="method" data-id="' + esc(id) + '" data-k="m-' + esc(id) + '" aria-pressed="' + (id === sel) + '" title="' + esc(fav ? m.nombre + ' · favorito' : m.nombre) + '">' + (fav ? C.icon('starFill') : '') + esc(m.nombre) + (fav ? '<span class="sr"> (favorito)</span>' : '') + '</button>';
+      }).join('') +
+      '<button class="tile more" data-act="pick-method" data-k="more" aria-label="Más métodos">' + C.icon('dots') + '</button></div>';
+  }
+
+  /* Hoja "Métodos": toca uno para usarlo; ojo = mostrar en la fila principal; estrella = favorito (se abre siempre) */
+  function methodSheetHtml() {
+    const cfg = S().settings, sel = S().session.metodo;
+    return '<div class="list">' + C.METHODS.map((m) => {
+      const fav = m.id === cfg.favMetodo, pinned = cfg.metodos.includes(m.id);
+      return '<div class="opt-wrap method-row"><button class="opt" data-act="method" data-id="' + esc(m.id) + '" aria-pressed="' + (m.id === sel) + '"><span class="opt-name">' + esc(m.nombre) + '</span><div class="opt-sub">' + esc(m.familia) + (fav ? ' · favorito' : '') + '</div></button>' +
+        '<div class="row-tools">' +
+        '<button class="tool" data-act="m-pin" data-id="' + esc(m.id) + '" aria-pressed="' + pinned + '"' + (fav ? ' disabled' : '') + ' aria-label="' + esc('Mostrar en la fila principal: ' + m.nombre) + '">' + C.icon(pinned ? 'eye' : 'eyeOff') + '</button>' +
+        '<button class="tool" data-act="m-fav" data-id="' + esc(m.id) + '" aria-pressed="' + fav + '" aria-label="' + esc('Método favorito: ' + m.nombre) + '">' + C.icon(fav ? 'starFill' : 'star') + '</button></div></div>';
+    }).join('') + '</div><p class="foot-note">Estrella: tu favorito, con el que se abre la app. Ojo: mostrar en la fila principal.</p>';
+  }
+
+  function setMethod(id) {
+    const st = S();
+    st.session.metodo = id; st.session.receta = ''; st.session.dosis = null;
+    C.store.sanitize(); C.store.save();
+    refresh({ setup: true });
+    const tile = C.$('.tile[aria-pressed="true"]');
+    if (tile) tile.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+
+  function pickMethod() {
+    C.sheet.open({
+      title: 'Métodos', body: methodSheetHtml(),
+      onMount(sh) {
+        sh.el.addEventListener('click', (e) => {
+          const t = e.target.closest('[data-act]');
+          if (!t) return;
+          const act = t.dataset.act, id = t.dataset.id;
+          if (act === 'method') { sh.close(); setMethod(id); return; }
+          if (act === 'm-pin') C.store.pinMetodo(id, t.getAttribute('aria-pressed') !== 'true');
+          else if (act === 'm-fav') C.store.setFavMetodo(id);
+          else return;
+          C.store.save();
+          sh.setBody(methodSheetHtml());
+          refresh({ setup: true });
+        });
+      }
+    });
   }
 
   /* Recetas del método, en el orden de preferencia (favoritas, mías, populares, resto) */
@@ -71,19 +119,20 @@
       : '<b>' + esc(r.agua) + '</b><small>' + u + ' ' + (c.rec.metodo === 'espresso' ? 'salida' : 'agua') + '</small>';
   }
 
+  /* Molino: "Molino  Timemore C3S  Cambiar"; el detalle (unidad, ajuste personal) está en Equipo */
   function grinderRow(c) {
     const g = c.grinder;
-    const off = c.offset ? ' · ajuste ' + (c.offset > 0 ? '+' : '') + num(c.offset, 2) : '';
-    return '<button class="row-btn" data-act="pick-grinder" data-k="grinder"><span class="row-ico" aria-hidden="true">' + C.icon('grinder') + '</span><div class="r-body"><span class="r-v">' + esc(g.nombre) + '</span><span class="r-s">' + esc(g.unidad) + off + '</span></div><span class="chev" aria-hidden="true">' + C.icon('chev') + '</span></button>';
+    return '<button class="row-btn row-line" data-act="pick-grinder" data-k="grinder"><span class="row-ico" aria-hidden="true">' + C.icon('grinder') + '</span><span class="r-k">Molino</span><span class="r-v">' + esc(g.abrev || g.nombre) + '</span><span class="row-act">Cambiar</span></button>';
   }
+  /* Café: foto pequeña, nombre y tostador. Frescura como punto + días (con texto para lectores de pantalla).
+     Las notas de cata y el inventario aparecen solo al abrir la lista. */
   function beanRow(c) {
     const b = c.bean;
-    if (!b) return '<button class="row-btn" data-act="pick-bean" data-k="bean"><span class="row-ico" aria-hidden="true">' + C.icon('bean') + '</span><div class="r-body"><span class="r-v">Elegir café</span><span class="r-s">Ajusta según tueste y frescura</span></div><span class="chev" aria-hidden="true">' + C.icon('chev') + '</span></button>';
-    const proc = C.procesoDe(b);
-    const sub = [C.ROASTS[b.tueste] ? 'Tueste ' + C.ROASTS[b.tueste].nombre.toLowerCase() : '', proc.id !== 'lavado' ? proc.nombre.toLowerCase() : ''].filter(Boolean).join(' · ');
-    const inv = C.inventario(b, c.dosis);
-    return '<button class="row-btn" data-act="pick-bean" data-k="bean">' + beanThumb(b) + '<div class="r-body"><span class="r-v">' + esc(b.nombre) + '</span><span class="r-s">' + esc(sub || b.tostador || '') + '</span>' +
-      (C.frescura(b) || inv ? '<span class="r-s bean-meta">' + frescuraBadge(b) + (inv ? '<span>' + esc(C.inventarioTxt(inv)) + '</span>' : '') + '</span>' : '') +
+    if (!b) return '<button class="row-btn row-line" data-act="pick-bean" data-k="bean"><span class="row-ico" aria-hidden="true">' + C.icon('bean') + '</span><span class="r-k">Café</span><span class="r-v muted">Sin elegir</span><span class="row-act">Elegir</span></button>';
+    const fr = C.frescura(b);
+    const sub = [b.tostador, fr ? C.diasTxt(fr.dias) : ''].filter(Boolean).join(' · ');
+    return '<button class="row-btn" data-act="pick-bean" data-k="bean">' + beanThumb(b) + '<div class="r-body"><span class="r-v">' + esc(b.nombre) + '</span>' +
+      (sub ? '<span class="r-s">' + (fr ? '<i class="fdot f-' + esc(fr.id) + '" aria-hidden="true"></i><span class="sr">' + esc(fr.nombre) + '. </span>' : '') + esc(sub) + '</span>' : '') +
       '</div><span class="chev" aria-hidden="true">' + C.icon('chev') + '</span></button>';
   }
   /* Semáforo de frescura: insignia con color + texto (no depende solo del color) */
@@ -112,18 +161,6 @@
   }
 
   /* ---------- Ficha ---------- */
-  /* Anillo de vertidos: marcas en el % acumulado de cada vertido (versión pequeña del anillo del cronómetro) */
-  function pourRing(r) {
-    const pours = r.pasos.filter((p) => p.kind === 'pour' && r.agua > 0 && p.total < r.agua);
-    const R = 15;
-    const ticks = pours.map((p) => {
-      const a = (Math.min(1, p.total / r.agua) * 360 - 90) * Math.PI / 180;
-      const x1 = 18 + (R - 3.5) * Math.cos(a), y1 = 18 + (R - 3.5) * Math.sin(a), x2 = 18 + (R + 3.5) * Math.cos(a), y2 = 18 + (R + 3.5) * Math.sin(a);
-      return '<line x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '"/>';
-    }).join('');
-    return '<svg class="mini-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="trk" cx="18" cy="18" r="' + R + '"/><g class="ticks">' + ticks + '</g></svg>';
-  }
-
   function ficha(c, r) {
     const rec = c.rec, m = r.metodo, u = waterUnit(rec);
     const ratioTxt = '1:' + num(r.ratio, 1);
@@ -133,16 +170,16 @@
 
     /* Cifras clave: molienda arriba; café, agua, °C y tiempo en 2×2 */
     h += '<div class="nums">';
-    h += '<div class="num big"><span class="k">' + C.icon('grinder') + 'Molienda</span><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + '</small></span>' +
-      (r.settingExtra ? '<span class="r">' + esc(r.settingExtra) + '</span>' : '') +
-      '<span class="r">' + (r.rango ? 'Rango ' + esc(r.cat.nombre) + ': ' + esc(r.rango[0]) + ' a ' + esc(r.rango[1]) + ' ' + esc(r.unidad) : 'Fuera del rango recomendado de tu molino') + '</span></div>';
+    h += '<div class="num big"><span class="k"><span class="k-l">' + C.icon('grinder') + 'Molienda</span><span class="rg" title="Rango recomendado para ' + esc(r.cat.nombre) + '">' + (r.rango ? 'rango ' + esc(r.rango[0]) + '–' + esc(r.rango[1]) : 'fuera de rango') + '</span></span><span class="v">' + esc(r.settingMain) + '<small>' + esc(r.unidad) + '</small></span>' +
+      (r.settingExtra ? '<span class="r">' + esc(r.settingExtra) + '</span>' : '') + '</div>';
     h += '<div class="num"><span class="k">Café</span><span class="v">' + num(r.dosis, 1) + '<small>g</small></span></div>';
-    h += '<div class="num"><span class="k">' + esc(m.aguaLabel) + '</span><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="r">' + esc(ratioTxt) + (r.hielo ? ' · caliente' : '') + '</span></div>';
-    h += '<div class="num"><span class="k">Temperatura</span><span class="v">' + (r.temp != null ? esc(r.temp) + '<small>°C</small>' : '<small class="solo">Fría</small>') + '</span></div>';
-    h += '<div class="num num-time"><span class="k">' + (r.largo ? 'Remojo' : 'Tiempo') + '</span><span class="v">' + C.duracion(r.total) + '</span>' + (r.largo ? '' : pourRing(r)) + '</div>';
-    if (r.hielo) h += '<div class="num"><span class="k">Hielo en la jarra</span><span class="v">' + esc(r.hielo) + '<small>g</small></span><span class="r">' + Math.round(rec.hielo * 100) + ' % del agua</span></div>';
-    if (r.tonica) h += '<div class="num"><span class="k">Tónica por vaso</span><span class="v">' + esc(r.tonica.ml) + '<small>ml</small></span><span class="r">' + esc(r.tonica.base) + ' ml de café' + (r.tonica.vasos > 1 ? ' · ' + esc(r.tonica.vasos) + ' vasos' : '') + '</span></div>';
-    if (r.rinde) h += '<div class="num"><span class="k">Rinde</span><span class="v">' + esc(r.rinde) + '<small>ml</small></span></div>';
+    h += '<div class="num"><span class="k">' + (rec.metodo === 'espresso' ? 'Salida' : 'Agua') + '</span><span class="v">' + esc(r.agua) + '<small>' + u + '</small></span><span class="r">' + esc(ratioTxt) + '</span></div>';
+    /* La temperatura depende del café: la banda (p. ej. 92–93) se ve debajo */
+    h += '<div class="num"><span class="k">Temp.</span><span class="v">' + (r.temp != null ? esc(r.temp) + '<small>°C</small>' : '<small class="solo">Fría</small>') + '</span>' + (r.tempBanda ? '<span class="r">' + esc(r.tempBanda[0]) + '–' + esc(r.tempBanda[1]) + '</span>' : '') + '</div>';
+    h += '<div class="num"><span class="k">' + (r.largo ? 'Remojo' : 'Tiempo') + '</span><span class="v">' + C.duracion(r.total) + '</span></div>';
+    if (r.hielo) h += '<div class="num wide"><span class="k">Hielo en la jarra</span><span class="v">' + esc(r.hielo) + '<small>g</small></span><span class="r">' + Math.round(rec.hielo * 100) + ' % del agua</span></div>';
+    if (r.tonica) h += '<div class="num wide"><span class="k">Tónica por vaso</span><span class="v">' + esc(r.tonica.ml) + '<small>ml</small></span><span class="r">' + esc(r.tonica.base) + ' ml de café' + (r.tonica.vasos > 1 ? ' · ' + esc(r.tonica.vasos) + ' vasos' : '') + '</span></div>';
+    if (r.rinde) h += '<div class="num wide"><span class="k">Rinde</span><span class="v">' + esc(r.rinde) + '<small>ml</small></span></div>';
     h += '</div>';
 
     h += brujula(c);
@@ -154,7 +191,8 @@
     h += '<ol class="pasos" aria-label="Paso a paso">';
     r.pasos.forEach((p) => {
       const soft = p.kind !== 'pour' ? ' soft' : '';
-      h += '<li class="' + soft.trim() + '"><span class="p-t">' + (r.largo && p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? (esc(p.total) + ' ' + u) : '') + '</span></li>';
+      const pat = p.pat ? C.patron.info(p.pat) : null;
+      h += '<li class="' + soft.trim() + '"><span class="p-t">' + (r.largo && p.t >= 3600 ? C.duracion(p.t) : C.mmss(p.t)) + '</span><span class="p-txt">' + esc(p.kind === 'pour' ? p.titulo : p.text) + (p.kind === 'pour' && p.detalle ? '<span class="p-d">' + esc(p.detalle) + '</span>' : '') + (pat ? '<span class="p-pat" title="' + esc(pat.desc) + '">' + C.patron.icon(p.pat) + esc(pat.nombre) + '</span>' : '') + '</span><span class="p-g">' + (p.kind === 'pour' ? (esc(p.total) + ' ' + u) : '') + '</span></li>';
     });
     h += '</ol>';
 
@@ -173,7 +211,7 @@
       '<div><b>Aguada</b><span>+' + Math.max(5, Math.round(r.agua * 0.05 / 5) * 5) + ' g de café o más fino</span></div>' +
       '<div><b>Muy fuerte</b><span>+' + Math.max(10, Math.round(r.agua * 0.05 / 5) * 5) + ' g de agua o más grueso</span></div></div></div>';
     if (ch) more += '<div class="more-sec"><h4>' + (rec.metodo === 'espresso' ? 'Salida acumulada' : 'Agua en la balanza') + '</h4><div class="chart-wrap">' + ch + '</div></div>';
-    more += '<div class="more-sec"><h4>Nivel</h4><p class="perfil">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + '. Perfil ' + esc(C.tune(c.tune).nombre.toLowerCase()) + ': ' + esc(C.tune(c.tune).resumen) + '</p></div>';
+    more += '<div class="more-sec"><h4>Nivel</h4><p class="perfil">' + esc(r.nivel.nombre) + ' · ' + esc(r.nivel.desc.toLowerCase()) + '. ' + (r.rango ? 'Rango para ' + esc(r.cat.nombre) + ': ' + esc(r.rango[0]) + ' a ' + esc(r.rango[1]) + ' ' + esc(r.unidad) + '. ' : 'Fuera del rango recomendado de tu molino. ') + 'Perfil ' + esc(C.tune(c.tune).nombre.toLowerCase()) + ': ' + esc(C.tune(c.tune).resumen) + '</p></div>';
     if (rec.fuente) more += '<p class="fuente">Fuente: ' + (rec.fuente.url ? '<a href="' + esc(rec.fuente.url) + '" target="_blank" rel="noopener">' + esc(rec.fuente.txt) + '</a>' : esc(rec.fuente.txt)) + '</p>';
     h += C.detalles('Detalles', more);
     h += '<button class="btn ghost sm" data-act="customize">' + C.icon('copy') + 'Duplicar y editar</button>';
@@ -349,15 +387,9 @@
     if (!t) return;
     const st = S();
     const act = t.dataset.act;
-    if (act === 'method') {
-      st.session.metodo = t.dataset.id;
-      st.session.receta = '';
-      st.session.dosis = null;
-      C.store.sanitize(); C.store.save();
-      refresh({ setup: true });
-      const tile = C.$('.tile[aria-pressed="true"]');
-      if (tile) tile.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-    } else if (act === 'pick-recipe') pickRecipe();
+    if (act === 'method') setMethod(t.dataset.id);
+    else if (act === 'pick-method') pickMethod();
+    else if (act === 'pick-recipe') pickRecipe();
     else if (act === 'customize') {
       const c = C.current();
       C.editRecipe(null, { from: c.rec, dosis: c.dosis }, (rec) => { st.session.metodo = rec.metodo; st.session.receta = rec.id; refresh({ setup: true }); C.toast('Receta guardada en "Mías"'); });

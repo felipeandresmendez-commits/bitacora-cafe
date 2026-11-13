@@ -58,6 +58,7 @@
   function init() {
     C.store.load();
     C.applyTheme(C.store.get().settings.theme);
+    C.store.openFavorite();
     C.restoreActive();
 
     const view = C.$('#view');

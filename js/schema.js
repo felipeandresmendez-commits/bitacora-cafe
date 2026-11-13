@@ -119,6 +119,7 @@
   const STEP_KINDS = ['pour', 'swirl', 'stir', 'wait', 'press', 'end'];
   const BUILTIN_IDS = () => C.RECIPES.map((r) => r.id);
   const PROCESO_IDS = () => C.PROCESOS.map((x) => x.id);
+  const PATRON_IDS = () => Object.keys(C.PATRONES);
   const DIAG_IDS = () => C.DIAGS.map((x) => x.id);
   const gramos = nullable(num(0, 10000));
 
@@ -127,7 +128,9 @@
     grinder: opt(oneOf(GRINDER_IDS)),
     offsets: opt(record((k) => GRINDER_IDS().includes(k), num(-100, 100), 50)),
     theme: opt(oneOf(['auto', 'light', 'dark'])),
-    sound: opt(bool), vibrate: opt(bool), wake: opt(bool)
+    sound: opt(bool), vibrate: opt(bool), wake: opt(bool),
+    favMetodo: opt(oneOf(METHOD_IDS)),
+    metodos: opt(arr(oneOf(METHOD_IDS), 20, { uniqueBy: (m) => m }))
   });
 
   const session = obj({
@@ -164,10 +167,13 @@
     t: num(0, T_MAX),
     dur: opt(num(0, T_MAX), 0),
     text: opt(str(300), ''),
-    to: opt(num(0, 1))
+    to: opt(num(0, 1)),
+    pat: opt(oneOf(PATRON_IDS))
   }, (s, p) => {
     if (s.kind === 'pour' && s.to === undefined) fail(p + '.to', 'un vertido necesita su porcentaje de agua');
     if (s.kind !== 'pour') delete s.to;
+    /* El patrón debe ser coherente con el tipo de paso (vertido, giro o remoción); si no, se descarta */
+    if (s.pat !== undefined && !(C.PATRON_KIND[s.kind] || []).includes(s.pat)) delete s.pat;
     return s;
   });
 
@@ -208,7 +214,8 @@
     total: opt(num(0, 20000)),
     prevTotal: opt(num(0, 20000)),
     agua: opt(num(-20000, 20000)),
-    text: opt(str(300))
+    text: opt(str(300)),
+    pat: opt(oneOf(PATRON_IDS))
   });
 
   const snapShape = {

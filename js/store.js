@@ -7,7 +7,7 @@
   const DATA_V = 3;
   const defaults = () => ({
     v: DATA_V,
-    settings: { grinder: 'c3s', offsets: {}, theme: 'auto', sound: true, vibrate: true, wake: true },
+    settings: { grinder: 'c3s', offsets: {}, theme: 'auto', sound: true, vibrate: true, wake: true, favMetodo: 'v60', metodos: ['v60', 'aeropress', 'espresso'] },
     session: { metodo: 'v60', receta: 'v60-hoffmann-ultimate', bean: '', dosis: null, tune: 'equilibrado' },
     beans: C.SEED_BEANS.map((b) => Object.assign({}, b)),
     recipes: [],
@@ -77,6 +77,11 @@
 
   function sanitize() {
     if (!C.GRINDERS.some((g) => g.id === state.settings.grinder)) state.settings.grinder = 'c3s';
+    /* Métodos: el favorito siempre existe y va primero en la fila principal; sin repetidos ni ids inventados */
+    const ids = C.METHODS.map((m) => m.id);
+    const cfg = state.settings;
+    if (!ids.includes(cfg.favMetodo)) cfg.favMetodo = 'v60';
+    cfg.metodos = [cfg.favMetodo].concat((Array.isArray(cfg.metodos) ? cfg.metodos : []).filter((id, i, a) => ids.includes(id) && id !== cfg.favMetodo && a.indexOf(id) === i));
     const s = state.session;
     if (!C.METHODS.some((m) => m.id === s.metodo)) s.metodo = 'v60';
     const rec = C.recipeById(state, s.receta);
@@ -106,6 +111,29 @@
     get: () => state,
     load, save, saveNow, sanitize,
     reset() { state = defaults(); sanitize(); saveNow(); },
+    /* Al abrir la app se entra directo al método favorito (con su primera receta) */
+    openFavorite() {
+      const s = state.session;
+      if (s.metodo === state.settings.favMetodo) return;
+      s.metodo = state.settings.favMetodo; s.receta = ''; s.dosis = null;
+      sanitize();
+    },
+    /* Fila principal de métodos: fija o quita un método (el favorito no se puede quitar) */
+    pinMetodo(id, on) {
+      const cfg = state.settings;
+      if (!C.METHODS.some((m) => m.id === id) || id === cfg.favMetodo) return false;
+      cfg.metodos = cfg.metodos.filter((x) => x !== id);
+      if (on) cfg.metodos.push(id);
+      sanitize();
+      return true;
+    },
+    /* Elige el método favorito: pasa a ser el primero de la fila y se muestra siempre */
+    setFavMetodo(id) {
+      if (!C.METHODS.some((m) => m.id === id)) return false;
+      state.settings.favMetodo = id;
+      sanitize();
+      return true;
+    },
     /* Descuenta gramos de la bolsa de un café (sin bajar de 0). Devuelve el inventario o null si no lleva control. */
     descontar(beanId, gramos) {
       const b = beanId ? state.beans.find((x) => x.id === beanId) : null;

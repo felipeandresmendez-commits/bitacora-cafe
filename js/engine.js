@@ -197,6 +197,43 @@
     return 'en ' + f.main + ' de la escala';
   };
 
+  /* ---------- Temperatura dinámica ----------
+     La temperatura del agua depende del CAFÉ (proceso, tueste, perfil de sabor y origen), no de un valor
+     fijo de la receta. Devuelve la banda recomendada { base, min, max, why }:
+       · naturales y fermentados .......... 88–91 °C (se extraen con facilidad)
+       · honey ............................ 90–93 °C
+       · perfil chocolate / caramelo ...... 92–93 °C (tueste medio) o 91–93 °C (oscuro)
+       · lavado claro etíope .............. 94–96 °C; otros lavados claros 93–95 °C
+       · lavado medio 92–94 °C; oscuro 89–92 °C
+     Sin café elegido devuelve null y se usa la receta (con el agua hirviendo templada a 95 °C). */
+  const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  C.tempPerfil = (bean) => {
+    if (!bean) return null;
+    const proc = C.procesoDe(bean);
+    const tueste = bean.tueste === 'claro' || bean.tueste === 'oscuro' ? bean.tueste : 'medio';
+    const txt = sinTildes([bean.nombre, bean.detalle, bean.notas].join(' '));
+    const etiope = /etiop|ethiop/.test(txt);
+    const dulce = /chocolate|cacao|cocoa|caramel|toffee|panela|azucar morena|melaza|praline/.test(txt);
+    const adj = tueste === 'claro' ? 1 : tueste === 'oscuro' ? -1 : 0;
+    let b;
+    if (proc.id === 'natural' || proc.id === 'anaerobico') {
+      b = { base: (proc.id === 'natural' ? 90 : 89) + adj, min: 88, max: 91, why: proc.id === 'natural' ? 'proceso natural' : 'café fermentado' };
+    } else if (proc.id === 'honey') {
+      b = { base: 92 + adj, min: 90, max: 93, why: 'proceso honey' };
+    } else if (dulce && tueste !== 'claro') {
+      b = tueste === 'medio' ? { base: 93, min: 92, max: 93, why: 'perfil de chocolate o caramelo' } : { base: 92, min: 91, max: 93, why: 'perfil de chocolate o caramelo' };
+    } else if (tueste === 'claro') {
+      b = etiope ? { base: 95, min: 94, max: 96, why: 'lavado etíope' } : { base: 94, min: 93, max: 95, why: 'lavado' };
+    } else if (tueste === 'oscuro') {
+      b = { base: 91, min: 89, max: 92, why: 'lavado' };
+    } else {
+      b = { base: 93, min: 92, max: 94, why: 'lavado' };
+    }
+    b.base = clamp(b.base, b.min, b.max);
+    b.why += ', tueste ' + tueste;
+    return b;
+  };
+
   const SHIFT_METHODS = ['v60', 'kalita', 'chemex', 'clever', 'switch'];
 
   /* sel: { recipe, dosis, tune, grinder, offset, bean } */
@@ -218,17 +255,12 @@
     const agua = aguaTotal - hielo;
     const ratioAgua = ratio * (1 - hf);
 
-    /* Temperatura */
+    /* Temperatura: con café, la banda del café manda y la receta solo empuja dentro de ella (±2 °C
+       respecto a 94 °C: Hoffmann +2, Kasuya −1); sin café, la receta con el agua hirviendo templada a 95 °C */
     let temp = rec.temp;
+    const perfil = temp != null ? C.tempPerfil(bean) : null;
     if (temp != null) {
-      temp += tune.temp;
-      const rost = bean && C.ROASTS[bean.tueste];
-      if (rost) {
-        temp += rost.temp;
-        if (rost.nota) notas.push(rost.nota);
-      }
-      const proc = bean ? C.procesoDe(bean) : null;
-      if (proc && proc.temp) { temp += proc.temp; notas.push(proc.nota); }
+      temp = perfil ? perfil.base + clamp(rec.temp - 94, -2, 2) + tune.temp : Math.min(temp, 95) + tune.temp;
     }
 
     /* Molienda */
@@ -251,7 +283,10 @@
       notas.push('Perdiendo aromáticos (' + C.diasTxt(fr.dias) + '): ya ajustamos la molienda algo más fina' + (temp != null ? ' y +1 °C' : '') + '. Si sigue plano, acorta el ratio o sube otro grado.');
     }
 
-    if (temp != null) temp = clamp(Math.round(temp), 60, 100);
+    if (temp != null) {
+      temp = perfil ? clamp(Math.round(temp), perfil.min, perfil.max) : clamp(Math.round(temp), 60, 100);
+      if (perfil) notas.push('Agua a ' + temp + ' °C: ' + perfil.why + ' (banda de ' + perfil.min + ' a ' + perfil.max + ' °C).');
+    }
     const um = Math.round(rec.grind * grindFactor);
     const nivel = C.nearestLevel(um);
 
@@ -274,6 +309,18 @@
         p.agua = p.total - p.prevTotal;
       }
       return p;
+    });
+    /* Patrón de vertido: el de la receta si es válido para ese paso; si no, uno razonable por tipo de paso */
+    pasos.forEach((p, i) => {
+      if (!C.PATRON_METODOS.includes(rec.metodo)) { delete p.pat; return; }
+      if ((C.PATRON_KIND[p.kind] || []).includes(p.pat)) return;
+      if (p.kind === 'swirl') p.pat = 'giro';
+      else if (p.kind === 'stir') p.pat = 'remover';
+      else if (p.kind === 'pour') {
+        const primero = !pasos.slice(0, i).some((x) => x.kind === 'pour');
+        const hayMas = pasos.slice(i + 1).some((x) => x.kind === 'pour');
+        p.pat = primero && hayMas && p.to <= 0.3 ? 'bloom' : 'espiral';
+      } else delete p.pat;
     });
     pasos.forEach((p) => {
       if (p.kind === 'pour') {
@@ -331,7 +378,7 @@
     if (sel.offset) notas.push('Se aplica tu ajuste personal del molino (' + (sel.offset > 0 ? '+' : '') + C.num(sel.offset, 2) + ').');
 
     return {
-      rec, metodo, tune, grinder, bean, dosis, ratio, ratioAgua, agua, hielo, aguaTotal, temp, um, nivel, largo,
+      rec, metodo, tune, grinder, bean, dosis, ratio, ratioAgua, agua, hielo, aguaTotal, temp, tempBanda: perfil ? [perfil.min, perfil.max] : null, um, nivel, largo,
       setting: st.value, settingMain: fmt.main, settingExtra: fmt.extra, unidad: grinder.unidad,
       cat, rango: rango ? rango.map((v) => C.fmtSetting(grinder, v).main) : null, tonica, frescura: fr,
       pasos, total, prep, notas, avisos,

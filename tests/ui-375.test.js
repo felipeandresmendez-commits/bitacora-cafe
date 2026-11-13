@@ -27,7 +27,16 @@ function auditPage(label) {
     if (!r.width || !r.height) return;
     if (getComputedStyle(el).textOverflow === 'ellipsis') return;
     const rg = document.createRange(); rg.selectNodeContents(el);
-    const t = rg.getBoundingClientRect();
+    const t = (() => { /* texto visible: se ignora el texto solo para lectores de pantalla (.sr) */
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let box = null, n;
+      while ((n = w.nextNode())) {
+        if (n.parentElement && n.parentElement.closest('.sr')) continue;
+        const q = document.createRange(); q.selectNodeContents(n); const b = q.getBoundingClientRect();
+        if (!b.width) continue;
+        box = box ? { left: Math.min(box.left, b.left), right: Math.max(box.right, b.right), width: 1 } : { left: b.left, right: b.right, width: 1 };
+      }
+      return box || { width: 0 };
+    })();
     if (t.width && (t.right > r.right + 1 || t.left < r.left - 1)) out.clipped.push((el.className || el.tagName) + ' "' + el.textContent.trim().slice(0, 30) + '"');
     if (!el.closest('.tiles, .chips.hscroll, .chart-wrap') && (r.right > innerWidth + 0.5 || r.left < -0.5)) out.clipped.push('FUERA ' + (el.className || el.tagName) + ' "' + el.textContent.trim().slice(0, 30) + '"');
   });
@@ -72,7 +81,7 @@ function auditPage(label) {
     await page.evaluate((gid) => { const st = window.Cafe.store.get(); st.settings.grinder = gid; window.Cafe.store.saveNow(); }, id);
     await go('equipo'); await go('preparar');
     const prep = await page.evaluate(auditPage, 'preparar · ' + id);
-    const rango = await page.evaluate(() => [...document.querySelectorAll('.num.big .r')].map((x) => x.textContent).join(' | '));
+    const rango = await page.evaluate(() => [...document.querySelectorAll('.num.big .rg')].map((x) => x.textContent).join(' | '));
     fichaChecks.push(id.padEnd(14) + rango);
     await go('equipo');
     const eq = await page.evaluate(auditPage, 'equipo · ' + id);
@@ -107,8 +116,12 @@ function auditPage(label) {
   await audit('preparar · café fresco natural');
   const prepTxt = await page.evaluate(() => document.querySelector('#view').textContent);
   check('semáforo "Muy fresco" en la fila del café', prepTxt.includes('Muy fresco'));
-  check('inventario en la fila del café (40 g ≈ 2 tazas)', prepTxt.includes('Quedan 40 g · ≈ 2 tazas'));
-  check('proceso natural baja la temperatura (100 + 1 claro − 3 natural = 98 °C)', await page.evaluate(() => window.Cafe.currentResult().temp === 98));
+  /* La fila del café es compacta: el inventario y las notas aparecen al abrir la lista */
+  await page.evaluate(() => document.querySelector('[data-act="pick-bean"]').scrollIntoView({ block: 'center' }));
+  await page.click('[data-act="pick-bean"]'); await wait(450);
+  check('inventario en la lista de cafés (40 g ≈ 2 tazas)', await page.evaluate(() => document.querySelector('.sheet').textContent.includes('Quedan 40 g · ≈ 2 tazas')));
+  await closeSheets(); await wait(300);
+  check('natural de tueste claro: 91 °C (banda 88–91), ya no 98', await page.evaluate(() => window.Cafe.currentResult().temp === 91));
   await page.screenshot({ path: '/tmp/cafe-test/cerebro-prep.png' });
 
   /* Registro con Brújula: diagnóstico + descuento de inventario */

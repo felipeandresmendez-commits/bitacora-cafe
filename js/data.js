@@ -41,133 +41,133 @@
      confianza: media = basada en tabla del fabricante o guías coincidentes; baja = estimada. */
   C.GRINDERS = [
     {
-      id: 'c3s', nombre: 'Timemore C2 / C3 / C3S', marca: 'Timemore', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      id: 'c3s', abrev: 'Timemore C3S', nombre: 'Timemore C2 / C3 / C3S', marca: 'Timemore', tipo: 'manual', unidad: 'clics', fmt: 'int',
       min: 0, max: 36, paso: 1, minUm: 200, confianza: 'media',
       rangos: { turco: null, espresso: [7, 9], aeropress: [10, 13], pourover: [13, 16], filtro: [16, 19], prensa: [18, 24] },
       nota: 'Clics desde cero (muelas apenas en contacto). Sirve para C2, C3 y C3S; la C3 ESP usa otra escala. La C2 llega justo a espresso: rinde mejor en moka y filtro.'
     },
     {
-      id: 's3', nombre: 'Timemore Chestnut S3', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
+      id: 's3', abrev: 'Timemore S3', nombre: 'Timemore Chestnut S3', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
       min: 0, max: 9.9, paso: 0.1, minUm: 200, confianza: 'media',
       rangos: { turco: null, espresso: [0.5, 1.5], aeropress: [2, 5], pourover: [5, 7], filtro: [6.5, 8], prensa: [8, 9.5] },
       nota: 'Ajuste externo: se lee número y clics (6,8 = número 6 y 8 clics). 10 clics por número, unas 15 micras por clic. La S3 ESP llega algo más fino para espresso.'
     },
     {
-      id: 's5', nombre: 'Timemore Chestnut S5 Pro', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
+      id: 's5', abrev: 'Timemore S5 Pro', nombre: 'Timemore Chestnut S5 Pro', marca: 'Timemore', tipo: 'manual', unidad: 'dial', fmt: 'decimas',
       min: 0, max: 9.9, paso: 0.1, minUm: 200, confianza: 'baja',
       rangos: { turco: null, espresso: [0.5, 1.5], aeropress: [2, 5], pourover: [5, 7], filtro: [6.5, 8], prensa: [8, 9.5] },
       nota: 'Ajuste externo de 90 pasos por vuelta (unas 15 micras por paso), igual que la S3: se lee número y clics (6,8 = número 6 y 8 clics). No hay tabla oficial publicada; calibra con "Mi ajuste".'
     },
     {
-      id: 'comandante', nombre: 'Comandante C40 MK4', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      id: 'comandante', abrev: 'Comandante C40', nombre: 'Comandante C40 MK4', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
       min: 0, max: 45, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [4, 7], espresso: [8, 12], aeropress: [13, 18], pourover: [20, 26], filtro: [25, 30], prensa: [28, 35] },
       nota: 'Cierra la tuerca hasta el tope y abre los clics indicados. ¿Tienes el eje Red Clix? Elige "Comandante C40 + Red Clix": los números se duplican.'
     },
     {
-      id: 'comandante-rc', nombre: 'Comandante C40 + Red Clix', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      id: 'comandante-rc', abrev: 'C40 Red Clix', nombre: 'Comandante C40 + Red Clix', marca: 'Comandante', tipo: 'manual', unidad: 'clics', fmt: 'int',
       min: 0, max: 90, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [8, 14], espresso: [16, 24], aeropress: [26, 36], pourover: [40, 52], filtro: [50, 60], prensa: [56, 70] },
       nota: 'Eje Red Clix: cada clic mueve la mitad que el estándar, así que todo va al doble de clics. Ideal para afinar espresso.'
     },
     {
-      id: 'jxpro', nombre: '1Zpresso JX-Pro', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 40, cpn: 4,
+      id: 'jxpro', abrev: '1Zpresso JX-Pro', nombre: '1Zpresso JX-Pro', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 40, cpn: 4,
       min: 0, max: 200, paso: 1, minUm: 100, confianza: 'baja',
       rangos: { turco: [20, 28], espresso: [36, 60], aeropress: [60, 88], pourover: [84, 112], filtro: [108, 128], prensa: [124, 156] },
       nota: 'Ajuste superior: vuelta.número.clic (40 clics por vuelta, 4 por número, 12,5 micras por clic). 1.5.2 = 1 vuelta, número 5 y 2 clics = 62 clics desde cero. Tabla estimada: calibra con "Mi ajuste".'
     },
     {
-      id: 'kultra', nombre: '1Zpresso K-Ultra', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 100, cpn: 10,
+      id: 'kultra', abrev: '1Zpresso K-Ultra', nombre: '1Zpresso K-Ultra', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 100, cpn: 10,
       min: 0, max: 200, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [15, 25], espresso: [25, 45], aeropress: [45, 70], pourover: [60, 85], filtro: [80, 95], prensa: [90, 110] },
       nota: 'Ajuste externo: vuelta.número.clic (100 clics por vuelta, 10 por número, unas 20 micras por clic). 0.7.2 = número 7 y 2 clics = 72 clics desde cero.'
     },
     {
-      id: 'zp6', nombre: '1Zpresso ZP6 Special', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 90, cpn: 10, corto: true,
+      id: 'zp6', abrev: '1Zpresso ZP6', nombre: '1Zpresso ZP6 Special', marca: '1Zpresso', tipo: 'manual', unidad: 'dial', base: 'clics', fmt: 'rnc', cpr: 90, cpn: 10, corto: true,
       min: 0, max: 180, paso: 1, minUm: 300, confianza: 'media',
       rangos: { turco: null, espresso: null, aeropress: [30, 45], pourover: [40, 55], filtro: [55, 65], prensa: [65, 80] },
       nota: 'Pensado para filtrados: no muele para espresso. Se lee número.clic (4.5 = número 4 y 5 clics); 90 clics por vuelta, unas 22 micras por clic.'
     },
     {
-      id: 'k6', nombre: 'Kingrinder K6', marca: 'Kingrinder', tipo: 'manual', unidad: 'clics', fmt: 'clicsVuelta', cpr: 60,
+      id: 'k6', abrev: 'Kingrinder K6', nombre: 'Kingrinder K6', marca: 'Kingrinder', tipo: 'manual', unidad: 'clics', fmt: 'clicsVuelta', cpr: 60,
       min: 0, max: 240, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [20, 30], espresso: [30, 45], aeropress: [50, 70], pourover: [75, 95], filtro: [90, 105], prensa: [100, 120] },
       nota: 'Clics totales desde cero: 60 clics por vuelta, unas 16 micras por clic (90 clics = 1 vuelta + 30).'
     },
     {
-      id: 'hario', nombre: 'Hario Mini Mill / Skerton Pro', marca: 'Hario', tipo: 'manual', unidad: 'clics', fmt: 'int',
+      id: 'hario', abrev: 'Hario Mini Mill', nombre: 'Hario Mini Mill / Skerton Pro', marca: 'Hario', tipo: 'manual', unidad: 'clics', fmt: 'int',
       min: 0, max: 20, paso: 1, minUm: 300, confianza: 'baja',
       puntos: [[250, 1], [350, 2], [450, 4], [550, 6], [700, 8], [850, 11], [1000, 14]],
       nota: 'Aprieta la tuerca hasta que tope y afloja el número de clics indicado. No es ideal para espresso.'
     },
     {
-      id: 'ode', nombre: 'Fellow Ode Gen 2', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'thirds',
+      id: 'ode', abrev: 'Fellow Ode 2', nombre: 'Fellow Ode Gen 2', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'thirds',
       min: 1, max: 11, paso: 1 / 3, minUm: 400, confianza: 'media',
       rangos: { turco: null, espresso: null, aeropress: [3, 5], pourover: [4, 6], filtro: [6, 8], prensa: [8, 11] },
       nota: 'Dial 1 a 11 con dos posiciones entre números (31 pasos). Solo para filtro e inmersión: no muele para espresso ni moka.'
     },
     {
-      id: 'opus', nombre: 'Fellow Opus', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'quarters',
+      id: 'opus', abrev: 'Fellow Opus', nombre: 'Fellow Opus', marca: 'Fellow', tipo: 'electrico', unidad: 'dial', fmt: 'quarters',
       min: 1, max: 11, paso: 0.25, minUm: 200, confianza: 'media',
       rangos: { turco: null, espresso: [1, 2.5], aeropress: [2.5, 4], pourover: [4, 6], filtro: [6, 7.5], prensa: [8.5, 11] },
       nota: 'Dial 1 a 11 con tres marcas entre números (41 pasos). Deja el anillo interno de ajuste fino en 0. En tuestes oscuros usa la parte alta del rango.'
     },
     {
-      id: 'encore-esp', nombre: 'Baratza Encore ESP', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
+      id: 'encore-esp', abrev: 'Baratza Encore ESP', nombre: 'Baratza Encore ESP', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
       min: 1, max: 40, paso: 1, minUm: 200, confianza: 'media',
       rangos: { turco: null, espresso: [1, 20], aeropress: [18, 24], pourover: [24, 30], filtro: [29, 34], prensa: [33, 40] },
       nota: 'Las posiciones 1 a 20 son microajustes para espresso; de 21 a 40 los pasos son más grandes, para filtro y prensa.'
     },
     {
-      id: 'encore', nombre: 'Baratza Encore (clásico) / Virtuoso+', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
+      id: 'encore', abrev: 'Baratza Encore', nombre: 'Baratza Encore (clásico) / Virtuoso+', marca: 'Baratza', tipo: 'electrico', unidad: 'posición', fmt: 'int',
       min: 1, max: 40, paso: 1, minUm: 400, confianza: 'media',
       puntos: [[250, 3], [350, 8], [450, 12], [550, 16], [700, 21], [850, 27], [1000, 34]],
       nota: 'Escala 1 a 40. No llega a molienda de espresso real (para eso existe la Encore ESP).'
     },
     {
-      id: 'wilfa', nombre: 'Wilfa Svart Aroma', marca: 'Wilfa', tipo: 'electrico', unidad: 'dial', fmt: 'dec',
+      id: 'wilfa', abrev: 'Wilfa Svart', nombre: 'Wilfa Svart Aroma', marca: 'Wilfa', tipo: 'electrico', unidad: 'dial', fmt: 'dec',
       min: 1, max: 5, paso: 0.25, minUm: 400, confianza: 'baja',
       puntos: [[400, 1.5], [450, 2], [550, 2.75], [700, 3.5], [850, 4.25], [1000, 5]],
       nota: 'Dial 1 a 5. Pensado para filtro, no para espresso.'
     },
     {
-      id: 'niche', nombre: 'Niche Zero', marca: 'Niche', tipo: 'electrico', unidad: 'dial', fmt: 'int',
+      id: 'niche', abrev: 'Niche Zero', nombre: 'Niche Zero', marca: 'Niche', tipo: 'electrico', unidad: 'dial', fmt: 'int',
       min: 0, max: 60, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [1, 5], espresso: [5, 20], aeropress: [20, 32], pourover: [35, 45], filtro: [40, 48], prensa: [45, 55] },
       nota: 'Dial 0 a 50 marcado (más allá de 50 es zona sin números, útil para cold brew). Rangos de la guía oficial de Niche: espresso 5–20, V60 35–45, prensa 45 o más.'
     },
     {
-      id: 'df64', nombre: 'Turin DF64 Gen 2', marca: 'Turin', tipo: 'electrico', unidad: 'dial', fmt: 'int',
+      id: 'df64', abrev: 'DF64 Gen 2', nombre: 'Turin DF64 Gen 2', marca: 'Turin', tipo: 'electrico', unidad: 'dial', fmt: 'int',
       min: 0, max: 90, paso: 1, minUm: 200, confianza: 'baja',
       rangos: { turco: null, espresso: [4, 20], aeropress: [19, 40], pourover: [30, 53], filtro: [50, 70], prensa: [60, 90] },
       nota: 'Dial sin pasos de 0 a 90. El cero cambia de una unidad a otra: búscalo con las muelas rozando y calibra con "Mi ajuste".'
     },
     {
-      id: 'mignon-specialita', nombre: 'Eureka Mignon Specialità', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
+      id: 'mignon-specialita', abrev: 'Mignon Specialità', nombre: 'Eureka Mignon Specialità', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
       min: 0, max: 30, paso: 0.5, minUm: 100, confianza: 'baja',
       rangos: { turco: [0, 1.5], espresso: [1.5, 3.5], aeropress: null, pourover: null, filtro: null, prensa: null },
       nota: 'Ajuste micrométrico sin pasos: cuenta las marcas que giras desde el cero (muelas rozando). Pensado para espresso; para filtro hay que abrir una o dos vueltas completas y no hay tabla fiable de marcas.'
     },
     {
-      id: 'mignon-zero', nombre: 'Eureka Mignon Zero', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
+      id: 'mignon-zero', abrev: 'Mignon Zero', nombre: 'Eureka Mignon Zero', marca: 'Eureka', tipo: 'electrico', unidad: 'marcas', fmt: 'dec',
       min: 0, max: 30, paso: 0.5, minUm: 100, confianza: 'baja',
       rangos: { turco: [0, 1.5], espresso: [1.5, 3.5], aeropress: null, pourover: null, filtro: null, prensa: null },
       nota: 'Ajuste sin pasos, optimizado para espresso de dosis única. Cuenta marcas desde el cero; para pasar a filtro el fabricante indica una o dos vueltas completas más grueso.'
     },
     {
-      id: 'lagom-mini', nombre: 'Option-O Lagom Mini', marca: 'Option-O', tipo: 'electrico', unidad: 'marcas', fmt: 'int',
+      id: 'lagom-mini', abrev: 'Lagom Mini', nombre: 'Option-O Lagom Mini', marca: 'Option-O', tipo: 'electrico', unidad: 'marcas', fmt: 'int',
       min: 0, max: 140, paso: 1, minUm: 100, confianza: 'media',
       rangos: { turco: [6, 18], espresso: [18, 38], aeropress: [36, 60], pourover: [45, 70], filtro: [65, 90], prensa: [90, 130] },
       nota: 'Ajuste sin pasos: cuenta los puntos del dial desde el cero (muelas rozando). Tabla para las muelas Moonshine de serie; usa los adhesivos para marcar tus ajustes.'
     },
     {
-      id: 'breville', nombre: 'Breville Smart Grinder Pro', marca: 'Breville', tipo: 'electrico', unidad: 'posición', fmt: 'int',
+      id: 'breville', abrev: 'Breville Pro', nombre: 'Breville Smart Grinder Pro', marca: 'Breville', tipo: 'electrico', unidad: 'posición', fmt: 'int',
       min: 1, max: 60, paso: 1, minUm: 200, confianza: 'baja',
       puntos: [[250, 8], [350, 18], [450, 26], [550, 32], [700, 38], [850, 45], [1000, 53]],
       nota: 'Posiciones 1 a 60 (el anillo exterior). Mantén el ajuste interno de fábrica.'
     },
     {
-      id: 'generico', nombre: 'Otro molino (escala 1 a 10)', marca: 'Genérico', tipo: 'otro', unidad: 'escala', fmt: 'dec',
+      id: 'generico', abrev: 'Molino genérico', nombre: 'Otro molino (escala 1 a 10)', marca: 'Genérico', tipo: 'otro', unidad: 'escala', fmt: 'dec',
       min: 1, max: 10, paso: 0.5, minUm: 150, confianza: 'baja',
       puntos: [[250, 1], [350, 2], [450, 3.5], [550, 4.5], [700, 6], [850, 7.5], [1000, 9]],
       nota: 'Escala genérica: 1 es muy fino y 10 muy grueso. Calibra con tu molino y usa "Mi ajuste" en Equipo.'
@@ -243,19 +243,35 @@
     { id: 'intenso', nombre: 'Más intenso', corto: 'Intenso', resumen: 'Más cuerpo y concentración: menos agua por gramo de café y molienda algo más fina.', temp: 0, grind: -0.04, ratio: 0.94 }
   ];
 
+  /* grind: cuánto se desplaza la molienda (tueste claro = más fina). La temperatura NO está aquí:
+     depende del café completo (proceso, tueste, perfil y origen); ver C.tempPerfil en engine.js. */
   C.ROASTS = {
-    claro: { nombre: 'Claro', temp: 1, grind: -0.03, nota: 'Tueste claro: agua 1 °C más caliente y molienda algo más fina.' },
-    medio: { nombre: 'Medio', temp: 0, grind: 0, nota: '' },
-    oscuro: { nombre: 'Oscuro', temp: -3, grind: 0.05, nota: 'Tueste oscuro: agua 3 °C más fría y molienda algo más gruesa para evitar el amargor.' }
+    claro: { nombre: 'Claro', grind: -0.03 },
+    medio: { nombre: 'Medio', grind: 0 },
+    oscuro: { nombre: 'Oscuro', grind: 0.05 }
   };
 
-  /* Proceso del café: cuánto bajar el agua respecto a un lavado (se extraen con más facilidad) */
+  /* Proceso del café (los naturales y fermentados se extraen con más facilidad y piden agua más fría) */
   C.PROCESOS = [
-    { id: 'lavado', nombre: 'Lavado', temp: 0, nota: '' },
-    { id: 'honey', nombre: 'Honey', temp: -2, nota: 'Proceso honey: agua 2 °C más fría que para un lavado, para no sobre-extraer.' },
-    { id: 'natural', nombre: 'Natural', temp: -3, nota: 'Proceso natural: agua 3 °C más fría que para un lavado, para no sobre-extraer.' },
-    { id: 'anaerobico', nombre: 'Anaeróbico', temp: -4, nota: 'Anaeróbico o fermentado: agua 4 °C más fría que para un lavado. Si sale alcohólico, muele un poco más grueso.' }
+    { id: 'lavado', nombre: 'Lavado' },
+    { id: 'honey', nombre: 'Honey' },
+    { id: 'natural', nombre: 'Natural' },
+    { id: 'anaerobico', nombre: 'Anaeróbico' }
   ];
+
+  /* ---------- Patrones de vertido (vistos desde arriba del V60) ----------
+     Cada paso de vertido, giro o remoción lleva uno; patron.js los dibuja y los anima con el cronómetro. */
+  C.PATRONES = {
+    bloom: { nombre: 'Espiral lenta', desc: 'Moja todo el café, sin tocar las paredes' },
+    espiral: { nombre: 'Espiral', desc: 'Del centro al borde y de vuelta, sin tocar las paredes' },
+    centro: { nombre: 'Chorro al centro', desc: 'Suave y centrado, sin girar el V60' },
+    pulso: { nombre: 'Pulso fino', desc: 'Del centro al borde y de vuelta al centro' },
+    giro: { nombre: 'Giro del V60', desc: 'Giro suave para nivelar la cama, sin tocar el filtro' },
+    remover: { nombre: 'Remover', desc: 'Remueve suave en el centro' }
+  };
+  /* Qué patrones valen para cada tipo de paso, y en qué métodos se muestran (goteadores vistos desde arriba) */
+  C.PATRON_KIND = { pour: ['bloom', 'espiral', 'centro', 'pulso'], swirl: ['giro'], stir: ['remover'] };
+  C.PATRON_METODOS = ['v60', 'kalita', 'chemex', 'switch'];
 
   /* Brújula del café: diagnóstico sensorial de la taza y hacia dónde corregir */
   C.DIAGS = [
@@ -271,7 +287,11 @@
 
   /* ---------- Constructores de pasos ----------
      to = fracción acumulada del agua total (0 a 1). t y dur en segundos. */
-  const pour = (t, to, dur, text) => ({ kind: 'pour', t, to, dur, text: text || '' });
+  const pour = (t, to, dur, text, pat) => {
+    const st = { kind: 'pour', t, to, dur, text: text || '' };
+    if (pat) st.pat = pat;
+    return st;
+  };
   const swirl = (t, text) => ({ kind: 'swirl', t, dur: 5, text: text || 'Gira suavemente el V60 para nivelar la cama' });
   const stir = (t, text) => ({ kind: 'stir', t, dur: 10, text: text || 'Remueve suavemente' });
   const wait = (t, text, dur) => ({ kind: 'wait', t, dur: dur || 0, text });
@@ -304,10 +324,10 @@
       desc: 'Bloom largo, dos vertidos y un giro final. La receta de V60 más difundida.',
       dosis: 15, ratio: 500 / 30, temp: 100, grind: 550, fin: 210,
       steps: [
-        pour(0, 0.12, 15, 'Bloom: moja todo el café'),
+        pour(0, 0.12, 15, 'Bloom: moja todo el café', 'bloom'),
         swirl(15, 'Gira el V60 o remueve para empapar todos los grumos'),
-        pour(45, 0.6, 30, 'Primer vertido: sube con chorro suave, sin tocar las paredes'),
-        pour(75, 1, 30, 'Segundo vertido hasta el total'),
+        pour(45, 0.6, 30, 'Primer vertido: sube con chorro suave, sin tocar las paredes', 'espiral'),
+        pour(75, 1, 30, 'Segundo vertido hasta el total', 'espiral'),
         swirl(105, 'Remueve suave con la cuchara y gira el V60 para aplanar la cama'),
         end(210, 'Debe terminar de drenar cerca de 3:30')
       ],
@@ -319,12 +339,12 @@
       desc: 'Cinco vertidos con pausas, pensada para una sola taza.',
       dosis: 15, ratio: 250 / 15, temp: 95, grind: 550, fin: 180,
       steps: [
-        pour(0, 0.2, 10, 'Bloom: moja todo el café'),
+        pour(0, 0.2, 10, 'Bloom: moja todo el café', 'bloom'),
         swirl(10, 'Giro suave del V60 hasta que no queden grumos'),
-        pour(45, 0.4, 15, 'Vertido en chorro fino, del centro hacia afuera'),
-        pour(70, 0.6, 10, 'Segundo pulso'),
-        pour(90, 0.8, 10, 'Tercer pulso'),
-        pour(110, 1, 10, 'Último pulso hasta el total'),
+        pour(45, 0.4, 15, 'Vertido en chorro fino, del centro hacia afuera', 'pulso'),
+        pour(70, 0.6, 10, 'Segundo pulso', 'pulso'),
+        pour(90, 0.8, 10, 'Tercer pulso', 'pulso'),
+        pour(110, 1, 10, 'Último pulso hasta el total', 'pulso'),
         swirl(125, 'Giro suave final para aplanar la cama'),
         end(180, 'El drenaje termina entre 2:50 y 3:10')
       ],
@@ -336,11 +356,11 @@
       desc: 'Cinco vertidos iguales cada 45 s. Molienda más gruesa y dulzor parejo.',
       dosis: 20, ratio: 15, temp: 93, grind: 600, fin: 210,
       steps: [
-        pour(0, 0.2, 15, 'Primer vertido'),
-        pour(45, 0.4, 15, 'Segundo vertido'),
-        pour(90, 0.6, 15, 'Tercer vertido'),
-        pour(135, 0.8, 15, 'Cuarto vertido'),
-        pour(180, 1, 15, 'Quinto vertido hasta el total'),
+        pour(0, 0.2, 15, 'Primer vertido', 'centro'),
+        pour(45, 0.4, 15, 'Segundo vertido', 'centro'),
+        pour(90, 0.6, 15, 'Tercer vertido', 'centro'),
+        pour(135, 0.8, 15, 'Cuarto vertido', 'centro'),
+        pour(180, 1, 15, 'Quinto vertido hasta el total', 'centro'),
         end(210, 'Termina de drenar cerca de 3:30')
       ],
       tips: ['Los dos primeros vertidos (40 % del agua) definen el balance entre acidez y dulzor.', 'Los tres últimos (60 %) definen la intensidad. Sin giro del V60.'],
@@ -351,11 +371,11 @@
       desc: 'Primer vertido más chico: baja la acidez y sube el dulzor.',
       dosis: 20, ratio: 15, temp: 93, grind: 600, fin: 210,
       steps: [
-        pour(0, 0.1667, 15, 'Primer vertido (chico)'),
-        pour(45, 0.4, 15, 'Segundo vertido (más grande)'),
-        pour(90, 0.6, 15, 'Tercer vertido'),
-        pour(135, 0.8, 15, 'Cuarto vertido'),
-        pour(180, 1, 15, 'Quinto vertido hasta el total'),
+        pour(0, 0.1667, 15, 'Primer vertido (chico)', 'centro'),
+        pour(45, 0.4, 15, 'Segundo vertido (más grande)', 'centro'),
+        pour(90, 0.6, 15, 'Tercer vertido', 'centro'),
+        pour(135, 0.8, 15, 'Cuarto vertido', 'centro'),
+        pour(180, 1, 15, 'Quinto vertido hasta el total', 'centro'),
         end(210, 'Termina de drenar cerca de 3:30')
       ],
       tips: ['Si sale muy plano, prueba el 4:6 brillante.'],
@@ -366,11 +386,11 @@
       desc: 'Primer vertido más grande: sube la acidez y la nitidez.',
       dosis: 20, ratio: 15, temp: 93, grind: 600, fin: 210,
       steps: [
-        pour(0, 0.2333, 15, 'Primer vertido (grande)'),
-        pour(45, 0.4, 15, 'Segundo vertido (más chico)'),
-        pour(90, 0.6, 15, 'Tercer vertido'),
-        pour(135, 0.8, 15, 'Cuarto vertido'),
-        pour(180, 1, 15, 'Quinto vertido hasta el total'),
+        pour(0, 0.2333, 15, 'Primer vertido (grande)', 'centro'),
+        pour(45, 0.4, 15, 'Segundo vertido (más chico)', 'centro'),
+        pour(90, 0.6, 15, 'Tercer vertido', 'centro'),
+        pour(135, 0.8, 15, 'Cuarto vertido', 'centro'),
+        pour(180, 1, 15, 'Quinto vertido hasta el total', 'centro'),
         end(210, 'Termina de drenar cerca de 3:30')
       ],
       tips: ['Ideal para cafés lavados de Etiopía o Kenia de tueste claro.'],
@@ -381,9 +401,9 @@
       desc: 'Un bloom y un solo vertido lento y constante. Pocos pasos, buena extracción.',
       dosis: 20, ratio: 16, temp: 96, grind: 550, fin: 210,
       steps: [
-        pour(0, 0.1875, 15, 'Bloom: unas 3 veces el peso del café'),
+        pour(0, 0.1875, 15, 'Bloom: unas 3 veces el peso del café', 'bloom'),
         stir(15, 'Remueve o gira para mojar parejo'),
-        pour(40, 1, 70, 'Vertido lento y constante, del centro hacia afuera'),
+        pour(40, 1, 70, 'Vertido lento y constante, del centro hacia afuera', 'espiral'),
         swirl(115, 'Giro suave final para nivelar la cama'),
         end(210, 'Debe terminar de drenar entre 3:15 y 3:45')
       ],
@@ -395,9 +415,9 @@
       desc: 'Bloom y dos vertidos con poca agitación. Rápida y limpia para cafés florales y cítricos.',
       dosis: 15, ratio: 250 / 15, temp: 94, grind: 550, fin: 165,
       steps: [
-        pour(0, 0.2, 10, 'Bloom: espiral lenta, sin mover el V60'),
-        pour(40, 0.6, 20, 'Primer vertido, chorro fino y centrado'),
-        pour(80, 1, 20, 'Segundo vertido hasta el total'),
+        pour(0, 0.2, 10, 'Bloom: espiral lenta, sin mover el V60', 'bloom'),
+        pour(40, 0.6, 20, 'Primer vertido, chorro fino y centrado', 'centro'),
+        pour(80, 1, 20, 'Segundo vertido hasta el total', 'centro'),
         swirl(105, 'Giro suave final: suma extracción y cuerpo'),
         end(165, 'El drenaje termina entre 2:40 y 3:00')
       ],
@@ -410,11 +430,11 @@
       desc: 'Bloom corto e intenso y tres vertidos chico-grande-chico. Molienda algo más gruesa que lo habitual.',
       dosis: 20, ratio: 15, temp: 94, grind: 600, fin: 170,
       steps: [
-        pour(0, 0.1333, 10, 'Bloom: el doble del peso del café'),
+        pour(0, 0.1333, 10, 'Bloom: el doble del peso del café', 'bloom'),
         stir(10, 'Remueve 3 a 5 veces y gira el V60 para empapar todo'),
-        pour(45, 0.4, 30, 'Primer vertido en espiral constante'),
-        pour(75, 0.8667, 45, 'Segundo vertido, el más grande: espera a ver la cama y sube en espiral'),
-        pour(120, 1, 15, 'Vertido final al centro para aplanar la cama'),
+        pour(45, 0.4, 30, 'Primer vertido en espiral constante', 'espiral'),
+        pour(75, 0.8667, 45, 'Segundo vertido, el más grande: espera a ver la cama y sube en espiral', 'espiral'),
+        pour(120, 1, 15, 'Vertido final al centro para aplanar la cama', 'centro'),
         end(170, 'El drenaje termina entre 2:45 y 3:00')
       ],
       tips: ['El vertido del medio es el más grande: de ahí el nombre 1-2-1.', 'Tueste claro: 95 a 96 °C. Medio: 93 a 94 °C. Oscuro: 91 a 93 °C.', 'Si queda astringente, muele más grueso o baja 1 a 2 °C.'],
@@ -425,10 +445,10 @@
       desc: 'Café de filtro preparado directo sobre hielo: el 40 % del agua de la receta va como hielo en la jarra.',
       dosis: 20, ratio: 15, hielo: 0.4, temp: 95, grind: 500, fin: 150,
       steps: [
-        pour(0, 0.25, 10, 'Bloom: moja todo el café'),
+        pour(0, 0.25, 10, 'Bloom: moja todo el café', 'bloom'),
         swirl(10, 'Gira el V60 para empapar todos los grumos'),
-        pour(45, 0.6, 20, 'Vertido en espiral'),
-        pour(75, 1, 20, 'Hasta el total de agua caliente'),
+        pour(45, 0.6, 20, 'Vertido en espiral', 'espiral'),
+        pour(75, 1, 20, 'Hasta el total de agua caliente', 'espiral'),
         swirl(100, 'Giro suave final para aplanar la cama'),
         end(150, 'Drena sobre el hielo: revuelve hasta que se derrita casi todo')
       ],

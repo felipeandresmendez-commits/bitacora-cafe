@@ -13,7 +13,7 @@ function loadApp(files) {
   };
   ctx.window = ctx; ctx.window.addEventListener = () => {};
   vm.createContext(ctx);
-  (files || ['data', 'engine', 'schema', 'store', 'ui', 'cronometro']).forEach((f) =>
+  (files || ['data', 'engine', 'schema', 'store', 'ui', 'patron', 'cronometro']).forEach((f) =>
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
   return { C: ctx.Cafe, store };
 }

@@ -12,11 +12,11 @@
     grinderId: r.grinder.id, grinderNombre: r.grinder.nombre,
     dosis: r.dosis, agua: r.agua, hielo: r.hielo || 0, tonica: r.tonica ? r.tonica.ml : 0, temp: r.temp, um: r.um, settingMain: r.settingMain, settingExtra: r.settingExtra, unidad: r.unidad,
     tune: r.tune.id, total: r.total, largo: r.largo, unit: r.rec.metodo === 'coldbrew' ? 'ml' : 'g',
-    pasos: r.pasos.map((p) => ({ kind: p.kind, t: p.t, dur: p.dur, titulo: p.titulo, detalle: p.detalle, total: p.total, prevTotal: p.prevTotal, agua: p.agua, text: p.text }))
+    pasos: r.pasos.map((p) => ({ kind: p.kind, t: p.t, dur: p.dur, titulo: p.titulo, detalle: p.detalle, total: p.total, prevTotal: p.prevTotal, agua: p.agua, text: p.text, pat: p.pat }))
   });
 
   let audio = null, wake = null, timerId = null, overlay = null;
-  let lastIdx = -2, lastTick = null;
+  let lastIdx = -2, lastTick = null, rafId = null;
 
   const sleepable = () => S().active;
   function elapsed(a) {
@@ -138,6 +138,8 @@
     if (bc.dataset.mode !== key) {
       bc.dataset.mode = key;
       const hasGauge = s.pasos.some((p) => p.kind === 'pour') && !s.largo;
+      /* Goteadores vistos desde arriba: dibujo del patrón de vertido del paso actual */
+      const pv = C.patron.aplica(s.metodo) && s.pasos.some((p) => p.pat);
       /* Anillo de agua: se llena con lo que debería marcar la balanza (o con el tiempo si no hay vertidos);
          una marca por cada meta de vertido */
       const R = 100, L = 2 * Math.PI * R;
@@ -153,8 +155,10 @@
         '<div class="dial-c"><div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
         (hasGauge ? '<div class="dial-g"><b id="bg">0 ' + esc(u) + '</b><span id="bmeta"></span></div>' : '') + '<span class="dial-s" id="bstate"></span></div></div>' +
         (key === 'listo' ? '<p class="brew-recap" id="brecap"></p>' : '') +
-        '<div class="brew-now"><span class="big" id="bnow"></span><span class="small" id="bdet"></span></div>' +
+        '<div class="brew-now' + (pv ? ' has-viz' : '') + '">' + (pv ? '<div class="viz" id="viz"></div>' : '') +
+        '<div class="bn-t"><span class="big" id="bnow"></span><span class="small" id="bdet"></span>' + (pv ? '<span class="pat-now" id="bpat"></span>' : '') + '</div></div>' +
         '<div class="brew-next" id="bnext"></div>';
+      if (pv) C.patron.mount(C.$('#viz', overlay));
       ctrl.innerHTML = key === 'listo'
         ? '<button class="btn ghost" data-b="discard">Cancelar</button><button class="btn" data-b="go">' + (s.largo ? 'Empezar remojo' : 'Iniciar') + '</button>'
         : '<button class="btn ghost" data-b="reset">Reiniciar</button><button class="btn" data-b="pause" id="bpause">' + (a.estado === 'pausa' ? 'Continuar' : 'Pausar') + '</button>';
@@ -175,6 +179,7 @@
       C.$('#bnext', overlay).textContent = s.largo ? 'Tiempo de remojo: ' + C.duracion(s.total) : '';
       const bg = C.$('#bmeta', overlay);
       if (bg) bg.textContent = 'meta ' + s.pasos.find((p) => p.kind === 'pour').total + ' ' + u;
+      vizUpdate(a, e);
       return;
     }
 
@@ -215,6 +220,40 @@
       C.$('#bmeta', overlay).textContent = 'meta ' + wt.meta + ' ' + u;
       setRing(s.agua > 0 ? wt.v / s.agua : 0);
     } else setRing(s.total > 0 ? e / s.total : 0);
+    vizUpdate(a, e);
+  }
+
+  /* Patrón de vertido del paso actual, sincronizado con el reloj real: se dibuja hasta la fracción
+     (tiempo − inicio del paso) / duración. En pausa el reloj se congela y el dibujo también. */
+  function vizUpdate(a, e) {
+    const viz = overlay && C.$('#viz', overlay);
+    if (!viz) return;
+    const s = a.snap;
+    let step, f = -1, tt = 0;
+    if (a.estado === 'listo') step = s.pasos.find((p) => p.pat) || null; /* vista previa: patrón completo y tenue */
+    else {
+      const idx = currentIdx(a, e);
+      step = s.pasos[Math.max(0, idx)];
+      tt = Math.max(0, e - (step ? step.t : 0));
+      f = step && step.dur > 0 ? tt / step.dur : (tt > 0 ? 1 : 0);
+    }
+    C.patron.show(viz, step && step.pat, f, tt, C.patron.reduce());
+    const lbl = C.$('#bpat', overlay);
+    if (lbl) {
+      const info = step && step.pat ? C.patron.info(step.pat) : null;
+      const txt = info ? info.nombre + ' · ' + info.desc : '';
+      if (lbl.textContent !== txt) lbl.textContent = txt;
+    }
+  }
+
+  /* Cuadros de animación: mientras corre el cronómetro se redibuja a la velocidad de la pantalla.
+     Con "Reducir movimiento" no se anima (el dibujo estático lo pone paint cada 200 ms). */
+  function vizLoop() {
+    rafId = null;
+    if (!overlay || !C.$('#viz', overlay)) return; /* sin dibujo en pantalla (otros métodos, fin de la preparación): no hace falta el bucle */
+    const a = sleepable();
+    if (a && a.estado === 'corriendo' && !C.patron.reduce()) vizUpdate(a, elapsed(a));
+    rafId = requestAnimationFrame(vizLoop);
   }
 
   /* Progreso del anillo (0 a 1) */
@@ -242,11 +281,13 @@
     overlay.addEventListener('click', onOverlayClick);
     paint();
     timerId = setInterval(tick, 200);
+    if (!rafId && C.$('#viz', overlay)) rafId = requestAnimationFrame(vizLoop);
     if (a.estado === 'corriendo' && !a.snap.largo) lockScreen();
     document.body.style.overflow = 'hidden';
   }
   function closeOverlay(keepBody) {
     clearInterval(timerId); timerId = null;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     if (overlay) { overlay.remove(); overlay = null; }
     unlockScreen();
     if (!keepBody) document.body.style.overflow = '';
