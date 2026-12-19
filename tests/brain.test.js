@@ -120,8 +120,20 @@ ok('las pausas se descuentan con marcas reales', cerca(C.brewMode.remaining(), r
 s2.active = { titulo: 'x', snap: C.snapshot(r), estado: 'pausa', inicioTs: Date.now() - 60000, pausado: 0, pausaTs: Date.now() - 30000, final: null };
 ok('en pausa el reloj no avanza aunque pase el tiempo', cerca(C.brewMode.remaining(), r.total - 30));
 s2.active = { titulo: 'x', snap: C.snapshot(r), estado: 'corriendo', inicioTs: Date.now() - (r.total + 500) * 1000, pausado: 0, pausaTs: null, final: null };
+const nBrews = s2.brews.length;
 C.restoreActive();
-ok('si terminó mientras la app estaba cerrada, queda "terminado"', s2.active.estado === 'terminado' && s2.active.final === r.total);
+ok('si terminó mientras la app estaba cerrada, se guarda sola en la bitácora y el proceso termina', s2.active === null && s2.brews.length === nBrews + 1 && s2.brews[0].tiempo === Math.round(r.total) && s2.brews[0].rating === 0);
+s2.brews.shift();
+
+/* ---------- Dosis por receta y molienda según la cantidad ---------- */
+const dosisRg = C.dosisRango(rec('v60-hoffmann-ultimate'));
+ok('V60 Hoffmann: rango 10–35 g (tope de 35 g)', dosisRg[0] === 10 && dosisRg[1] === 35);
+ok('todo rango de receta contiene su dosis base y cabe en 1–200 g', C.RECIPES.every((x) => { const g = C.dosisRango(x); return g[0] <= x.dosis && x.dosis <= g[1] && g[0] >= 1 && g[1] <= 200; }));
+const gr0 = calc('v60-hoffmann-ultimate', null);
+const grSel = (rid, dosis) => C.compute({ recipe: rec(rid), dosis, tune: 'equilibrado', grinder: C.grinder('c3s'), offset: 0, bean: null });
+ok('con más café en V60 la molienda sube (más gruesa)', grSel('v60-hoffmann-ultimate', 30).um > gr0.um && grSel('v60-hoffmann-ultimate', 10).um < gr0.um);
+ok('con la dosis de la receta la molienda no cambia', grSel('v60-hoffmann-ultimate', rec('v60-hoffmann-ultimate').dosis).um === gr0.um);
+ok('en prensa y espresso la dosis no cambia la molienda', grSel('french-clasica', 60).um === grSel('french-clasica', 30).um && grSel('espresso-clasico', 20).um === grSel('espresso-clasico', 18).um);
 s2.active = null;
 
 /* ---------- Seguridad del respaldo con los campos nuevos ---------- */

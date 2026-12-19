@@ -1,9 +1,9 @@
 /* Service worker: guarda la app para que funcione sin internet. Sube VERSION al publicar cambios. */
-const VERSION = 'bitacora-cafe-v7';
+const VERSION = 'bitacora-cafe-v9';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
-  'js/data.js', 'js/engine.js', 'js/schema.js', 'js/store.js', 'js/ui.js', 'js/patron.js', 'js/view-recetas.js', 'js/view-preparar.js',
-  'js/view-bitacora.js', 'js/view-equipo.js', 'js/cronometro.js', 'js/app.js',
+  'js/data.js', 'js/engine.js', 'js/schema.js', 'js/store.js', 'js/ui.js', 'js/patron.js', 'js/bebidas.js', 'js/view-recetas.js', 'js/view-preparar.js',
+  'js/view-bitacora.js', 'js/etiqueta.js', 'js/view-equipo.js', 'js/cronometro.js', 'js/app.js',
   'assets/icon.svg', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/cafes/cheraka.jpg', 'assets/cafes/limu.jpg', 'assets/cafes/tarrazu.jpg',
   'assets/cafes/qawale.jpg', 'assets/cafes/huila.jpg', 'assets/cafes/wineyeast.jpg'

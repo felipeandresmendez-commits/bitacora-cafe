@@ -18,7 +18,27 @@
   let audio = null, wake = null, timerId = null, overlay = null;
   let lastIdx = -2, lastTick = null, rafId = null;
 
-  const sleepable = () => S().active;
+  /* Preparación ya terminada y guardada: vive solo mientras la pantalla final está abierta */
+  let doneA = null;
+  const sleepable = () => S().active || (overlay ? doneA : null);
+
+  /* Al llegar el tiempo, la preparación se guarda sola en la bitácora (sin valoración) y el proceso termina:
+     deja de haber "preparación en curso". Valorar la taza es opcional y se hace después, editando ese registro. */
+  function autoGuardar(a) {
+    const st = S();
+    let entry;
+    try {
+      entry = C.schema.brew(Object.assign({}, a.snap, { id: C.uid(), ts: new Date().toISOString(), tiempo: Math.round(a.final || a.snap.total), rating: 0, tags: [], notas: '' }));
+    } catch (err) {
+      if (!(err instanceof C.schema.Invalid)) throw err;
+      return null; /* no se pudo validar: queda como antes, con el botón de registrar a mano */
+    }
+    st.brews.unshift(entry);
+    const inv = C.store.descontar(entry.beanId, entry.dosis);
+    st.active = null;
+    C.store.saveNow();
+    return { entry, inv };
+  }
   function elapsed(a) {
     if (!a) return 0;
     if (a.estado === 'listo') return 0;
@@ -118,17 +138,22 @@
     /* Fin */
     if (a.estado === 'corriendo' && e >= s.total) {
       a.estado = 'terminado'; a.final = s.total;
-      C.store.save();
+      const g = autoGuardar(a);
+      if (g) { a.entryId = g.entry.id; a.inv = g.inv; doneA = a; } else C.store.save();
       beep(1200, 500); buzz([200, 100, 200, 100, 400]);
       unlockScreen();
     }
 
     if (a.estado === 'terminado') {
       if (!C.$('.done-mark', bc)) {
+        const guardada = !!a.entryId;
         bc.innerHTML = '<div class="done-mark">' + C.icon('check') + '</div><div class="done-txt"><h2>Listo</h2><p><b class="mono">' + esc(C.duracion(a.final)) + '</b> · ' +
           (s.metodo === 'espresso' ? 'revisa los gramos en taza' : s.metodo === 'coldbrew' ? 'filtra y refrigera' : 'pruébalo tibio') + '</p></div>' +
-          '<div class="brew-now"><span class="small mono">' + esc(C.resumenSnap(s)) + '</span></div>';
-        ctrl.innerHTML = '<button class="btn ghost" data-b="discard">Cerrar</button><button class="btn" data-b="log">Registrar en bitácora</button>';
+          '<div class="brew-now"><span class="small mono">' + esc(C.resumenSnap(s)) + '</span>' +
+          (guardada ? '<span class="small">Guardada en tu bitácora' + (a.inv ? ' · ' + esc(C.inventarioTxt(a.inv)) : '') + '</span>' : '') + '</div>';
+        ctrl.innerHTML = guardada
+          ? '<button class="btn ghost" data-b="discard">Listo</button><button class="btn" data-b="rate">Valorar la taza</button>'
+          : '<button class="btn ghost" data-b="discard">Cerrar</button><button class="btn" data-b="log">Registrar en bitácora</button>';
       }
       return;
     }
@@ -289,6 +314,7 @@
     clearInterval(timerId); timerId = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     if (overlay) { overlay.remove(); overlay = null; }
+    if (!keepBody) doneA = null;
     unlockScreen();
     if (!keepBody) document.body.style.overflow = '';
   }
@@ -327,6 +353,10 @@
         C.store.saveNow(); unlockScreen();
         if (overlay) { C.$('#bc', overlay).dataset.mode = ''; lastIdx = -2; paint(); }
       });
+    } else if (act === 'rate') {
+      const ent = S().brews.find((x) => x.id === a.entryId);
+      if (!ent) { closeOverlay(); return; }
+      C.openLog(a.snap, a.final, () => { closeOverlay(); C.refreshActive(); C.go('bitacora'); }, ent, 'Valorar la taza');
     } else if (act === 'log') {
       C.openLog(a.snap, a.final, () => { clearActive(); closeOverlay(); C.refreshActive(); C.go('bitacora'); });
     }
@@ -346,7 +376,7 @@
     },
     resume() { openOverlay(); },
     remaining() {
-      const a = sleepable();
+      const a = S().active;
       if (!a || a.estado === 'listo') return null;
       return Math.max(0, a.snap.total - elapsed(a));
     },
@@ -365,7 +395,7 @@
   C.TAGS = TAGS;
 
   /* snap: instantánea; tiempo: segundos reales (o null) */
-  C.openLog = (snap, tiempo, onSaved, existing) => {
+  C.openLog = (snap, tiempo, onSaved, existing, titulo) => {
     const st = S();
     const m = existing
       ? { rating: existing.rating || 0, tags: (existing.tags || []).slice(), notas: existing.notas || '', diag: existing.diagnostico || '' }
@@ -380,8 +410,8 @@
       '<div class="field"><span class="label">Cómo sabía</span><div class="chips" id="lg-tags">' + TAGS.map(([id, n]) => '<button type="button" class="chip" data-tag="' + esc(id) + '" aria-pressed="' + m.tags.includes(id) + '">' + esc(n) + '</button>').join('') + '</div></div>' +
       '<div class="field"><label for="lg-notas">Notas</label><textarea class="in" id="lg-notas" maxlength="2000" placeholder="Lo que cambiarías la próxima vez">' + esc(m.notas) + '</textarea></div></div>';
     C.sheet.open({
-      title: existing ? 'Editar registro' : 'Guardar en la bitácora', body: body(),
-      foot: '<button class="btn ghost" data-sheet-close>' + (existing ? 'Cancelar' : 'Ahora no') + '</button><button class="btn" data-save>Guardar</button>',
+      title: titulo || (existing ? 'Editar registro' : 'Guardar en la bitácora'), body: body(),
+      foot: '<button class="btn ghost" data-sheet-close>' + (existing ? (titulo ? 'Ahora no' : 'Cancelar') : 'Ahora no') + '</button><button class="btn" data-save>Guardar</button>',
       onMount(s) {
         const el = s.el;
         /* Brújula: consejo accionable para la próxima taza con este café y método */
@@ -442,7 +472,7 @@
               existing.rating = entry.rating; existing.tags = entry.tags; existing.notas = entry.notas;
               existing.diagnostico = entry.diagnostico;
               existing.consejo = entry.consejo;
-              C.store.save(); s.close(); C.toast('Registro actualizado');
+              C.store.save(); s.close(); C.toast(titulo ? 'Valoración guardada' : 'Registro actualizado');
               if (onSaved) onSaved(existing);
               return;
             }
@@ -462,6 +492,10 @@
   /* Al abrir la app: si había una preparación en curso, queda disponible para retomar */
   C.restoreActive = () => {
     const a = S().active;
-    if (a && a.estado === 'corriendo' && elapsed(a) >= a.snap.total) { a.estado = 'terminado'; a.final = a.snap.total; C.store.save(); }
+    if (a && a.estado === 'corriendo' && elapsed(a) >= a.snap.total) {
+      a.estado = 'terminado'; a.final = a.snap.total;
+      const g = autoGuardar(a);
+      if (g) setTimeout(() => C.toast('"' + a.titulo + '" terminó y quedó guardada en la bitácora'), 600); else C.store.save();
+    }
   };
 })();

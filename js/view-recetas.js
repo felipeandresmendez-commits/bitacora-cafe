@@ -39,9 +39,32 @@
     });
   }
 
+  /* Bebidas (chai, jarabe de vainilla): se ven en "Todos" y en su propio chip; no son del filtro de favoritas ni "Mías" */
+  function bebidasFiltradas() {
+    if (ui.filtro === 'favoritas' || ui.filtro === 'mias') return [];
+    if (ui.metodo && ui.metodo !== 'bebidas') return [];
+    const q = ui.q.trim().toLowerCase();
+    return C.BEBIDAS.filter((b) => {
+      if (ui.filtro === 'populares' && !b.popular) return false;
+      return !q || (b.nombre + ' ' + b.desc + ' ' + b.grupo + ' ' + b.ing.map((i) => i.n).join(' ')).toLowerCase().includes(q);
+    });
+  }
+
   function listHtml() {
-    const list = filtered();
-    if (!list.length) {
+    const bebidas = bebidasFiltradas();
+    const list = ui.metodo === 'bebidas' ? [] : filtered();
+    const bloqueBebidas = () => {
+      let h = '';
+      ['Chai latte', 'Con jarabe de vainilla'].forEach((g) => {
+        const items = bebidas.filter((b) => b.grupo === g);
+        if (items.length) h += '<section><h3 class="group-title">' + esc(g) + ' <span>' + items.length + '</span></h3><div class="list cards-grid">' + items.map(C.bebidaCard).join('') + '</div></section>';
+      });
+      return h;
+    };
+    if (ui.metodo === 'bebidas') {
+      return bebidas.length ? '<div class="stack">' + bloqueBebidas() + '</div>' : '<div class="empty"><h3>Sin resultados</h3><p>Prueba con otra palabra o quita los filtros.</p></div>';
+    }
+    if (!list.length && !bebidas.length) {
       const msg = ui.filtro === 'mias'
         ? '<h3>Aún no tienes recetas propias</h3><p>Crea una desde cero o personaliza una popular: entra a una receta y toca "Duplicar y editar".</p>'
         : ui.filtro === 'favoritas'
@@ -59,14 +82,15 @@
         h += '<section><h3 class="group-title">' + esc(m.nombre) + ' <span>' + items.length + '</span></h3><div class="list cards-grid">' + items.map((r) => C.recipeCard(r, { act: 'open' })).join('') + '</div></section>';
       });
     }
-    return '<div class="stack">' + h + '</div>';
+    return '<div class="stack">' + h + (ui.metodo ? '' : bloqueBebidas()) + '</div>';
   }
 
   function render() {
     const view = C.$('#view');
     C.applyAccent(null);
     const chips = '<button class="chip" data-act="mfiltro" data-id="" aria-pressed="' + (ui.metodo === '') + '">Todos</button>' +
-      C.METHODS.map((m) => '<button class="chip" data-act="mfiltro" data-id="' + esc(m.id) + '" aria-pressed="' + (ui.metodo === m.id) + '">' + esc(m.tag) + '</button>').join('');
+      C.METHODS.map((m) => '<button class="chip" data-act="mfiltro" data-id="' + esc(m.id) + '" aria-pressed="' + (ui.metodo === m.id) + '">' + esc(m.tag) + '</button>').join('') +
+      '<button class="chip" data-act="mfiltro" data-id="bebidas" aria-pressed="' + (ui.metodo === 'bebidas') + '">Bebidas</button>';
     const seg = [['todas', 'Todas'], ['populares', 'Populares'], ['favoritas', 'Favoritas'], ['mias', 'Mías']];
     view.innerHTML =
       '<div class="view-head"><div><h1>Recetas</h1><p class="subtitle">' + C.allRecipes(S()).length + ' en tu biblioteca</p></div><button class="icon-btn accent" data-act="new" aria-label="Nueva receta">' + C.icon('plus') + '</button></div>' +
@@ -393,10 +417,11 @@
     const st = S();
     const a = t.dataset.act;
     if (a === 'open') detail(C.recipeById(st, t.dataset.id));
+    else if (a === 'bebida') C.bebidaDetalle(t.dataset.id);
     else if (a === 'fav') { C.toggleFav(t.dataset.id); refreshList(); }
     else if (a === 'filtro') { ui.filtro = t.dataset.id; render(); }
     else if (a === 'mfiltro') { ui.metodo = t.dataset.id; render(); }
-    else if (a === 'new') C.editRecipe(null, { metodo: ui.metodo || st.session.metodo }, (rec) => { if (rec) { render(); C.toast('Receta creada'); } });
+    else if (a === 'new') C.editRecipe(null, { metodo: ui.metodo && ui.metodo !== 'bebidas' ? ui.metodo : st.session.metodo }, (rec) => { if (rec) { render(); C.toast('Receta creada'); } });
   }
   function onInput(e) {
     if (e.target.id === 'rq') { ui.q = e.target.value; refreshList(); }

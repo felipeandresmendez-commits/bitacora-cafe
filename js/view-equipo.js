@@ -20,8 +20,11 @@
       return fr ? C.frescuraBadge(m) + '<span class="hint">' + esc(fr.consejo) + '</span>' : '<span class="hint">Con la fecha se calcula la frescura.</span>';
     };
     const sw = () => (C.isDark() ? C.ACCENTS_DARK : C.ACCENTS).map((c, i) => '<button type="button" class="swatch" style="--c:' + c + '" data-color="' + i + '" aria-pressed="' + (m.color === i) + '" aria-label="Color ' + (i + 1) + '"></button>').join('');
+    let scanMsg = '';
+    const scanHtml = () => '<div class="scan"><label class="btn soft" id="b-scan-btn">' + C.icon('camera') + 'Leer etiqueta con la cámara<input type="file" accept="image/*" id="b-scan-file" class="sr"></label>' +
+      '<p class="hint" id="b-scan-st" role="status" aria-live="polite">' + esc(scanMsg || 'Fotografía la bolsa y rellenamos nombre, origen, tueste, proceso, fecha y peso. Se lee en tu teléfono: la foto no sale de él.') + '</p></div>';
     const body = () =>
-      '<div class="stack">' +
+      '<div class="stack">' + scanHtml() +
       '<div id="be-errs"></div>' +
       '<div class="field"><label for="b-nombre">Nombre</label><input class="in" id="b-nombre" data-autofocus value="' + esc(m.nombre) + '" placeholder="Ej.: Etiopía Guji" maxlength="60"></div>' +
       '<div class="grid2"><div class="field"><label for="b-tostador">Tostador</label><input class="in" id="b-tostador" value="' + esc(m.tostador) + '" maxlength="50"></div>' +
@@ -55,6 +58,31 @@
           }
         });
         el.addEventListener('change', async (e) => {
+          if (e.target.id === 'b-scan-file') {
+            const f = e.target.files[0];
+            e.target.value = '';
+            if (!f) return;
+            const stEl = C.$('#b-scan-st', el);
+            C.$('#b-scan-btn', el).setAttribute('aria-disabled', 'true');
+            try {
+              const r = await C.etiquetaLeer(f, (p, t) => { stEl.textContent = t + ' ' + Math.round(p * 100) + ' %'; });
+              const n = Object.keys(r).length;
+              if (!n) { scanMsg = 'No pude leer texto en la foto. Prueba con más luz, de frente y sin reflejos.'; }
+              else {
+                ['nombre', 'tostador', 'detalle', 'notas', 'tueste', 'proceso', 'fechaTueste'].forEach((k) => { if (r[k]) m[k] = r[k]; });
+                if (r.pesoInicial) { m.pesoInicial = r.pesoInicial; m.pesoRestante = r.pesoInicial; }
+                if (!m.foto) { try { m.foto = await C.resizeImage(f, 220); } catch (err) { /* la foto es opcional */ } }
+                scanMsg = 'Leí ' + n + (n === 1 ? ' dato' : ' datos') + '. Revisa y corrige lo que haga falta antes de guardar.';
+              }
+              s.setBody(body());
+              C.$('#b-scan-st', el).focus();
+            } catch (err) {
+              scanMsg = 'No se pudo leer la etiqueta: ' + (err && err.message ? err.message : 'error desconocido') + '. La primera vez necesita conexión para preparar el lector.';
+              C.$('#b-scan-btn', el).removeAttribute('aria-disabled');
+              stEl.textContent = scanMsg;
+            }
+            return;
+          }
           if (e.target.id === 'b-file' && e.target.files[0]) {
             try { m.foto = await C.resizeImage(e.target.files[0], 220); C.$('#b-photo', el).innerHTML = photoHtml(); } catch (err) { C.toast('No se pudo cargar la foto'); }
           }
@@ -107,6 +135,7 @@
     let body = '<div class="stack">' +
       '<p class="perfil">Tu ajuste habitual para filtro medio en tu ' + esc(g.nombre) + '. Corrige todas las moliendas.</p>' +
       '<div class="field"><label for="cal-v">Mi ajuste</label>' +
+      C.rulerHtml('cal-ruler', { min: g.min, max: g.max, step: g.paso, value: Math.min(g.max, Math.max(g.min, Math.round((base + off0) / g.paso) * g.paso)), label: 'Mi ajuste, desliza para cambiar', dec: g.paso < 1 ? 1 : 0 }) +
       '<div class="dose-row"><div class="stepper"><button type="button" data-cal="-1" aria-label="Menos">' + C.icon('minus') + '</button><input id="cal-v" type="number" inputmode="decimal" step="' + g.paso + '" value="' + C.num(base + off0, 2) + '"><button type="button" data-cal="1" aria-label="Más">' + C.icon('plus') + '</button></div><span class="unit hint">' + esc(C.unitBase(g)) + '</span></div>' +
       '<span class="hint">Tabla: ' + esc(sugerido.main) + (sugerido.extra ? ' (' + esc(sugerido.extra) + ')' : '') + '</span></div></div>';
     C.sheet.open({
@@ -114,9 +143,12 @@
       foot: '<button class="btn ghost" data-reset>Restablecer</button><button class="btn" data-ok>Guardar</button>',
       onMount(s) {
         const inp = C.$('#cal-v', s.el);
+        const readV = () => parseFloat(String(inp.value).replace(',', '.'));
+        const rl = C.rulerMount(s.el, 'cal-ruler', { min: g.min, max: g.max, step: g.paso, value: base + off0, onChange: (v) => { inp.value = C.num(v, 2); } });
+        inp.addEventListener('change', () => { const v = readV(); if (isFinite(v)) rl.set(v); });
         s.el.addEventListener('click', (e) => {
           const c = e.target.closest('[data-cal]');
-          if (c) { inp.value = C.num(Math.round((parseFloat(String(inp.value).replace(',', '.')) + Number(c.dataset.cal) * g.paso) * 1000) / 1000, 2); return; }
+          if (c) { const v = Math.min(g.max, Math.max(g.min, Math.round((readV() + Number(c.dataset.cal) * g.paso) * 1000) / 1000)); inp.value = C.num(v, 2); rl.set(v); return; }
           if (e.target.closest('[data-reset]')) { delete st.settings.offsets[g.id]; C.store.save(); s.close(); render(); C.toast('Ajuste restablecido'); return; }
           if (e.target.closest('[data-ok]')) {
             const v = parseFloat(String(inp.value).replace(',', '.'));

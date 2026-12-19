@@ -57,6 +57,7 @@
     compass: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2l-1.6 4-4 1.6 1.6-4z"/>',
     alert: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4M12 16.8v.2"/>',
     copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/>',
     star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
     starFill: '<path fill="currentColor" d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>',
@@ -76,6 +77,7 @@
   let toastT;
   C.toast = (msg) => {
     const el = C.$('#toast');
+    if (!el) return;
     el.textContent = msg;
     el.classList.add('in');
     clearTimeout(toastT);
@@ -243,5 +245,53 @@
     if (mismo) return 'Hoy, ' + hora;
     if (ayer) return 'Ayer, ' + hora;
     return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: d.getFullYear() === hoy.getFullYear() ? undefined : 'numeric' }) + ', ' + hora;
+  };
+
+  /* ---------- Regla horizontal (scroll con imán) ----------
+     Técnica nativa: contenedor con overflow-x + scroll-snap; cada marca ocupa TICK px y el valor sale de
+     scrollLeft / TICK, sin librerías. El pin del centro marca el valor. Teclado: ← → (± un paso), Inicio/Fin.
+     o: { min, max, step, value, label, dec, onChange(valor) }. */
+  const RULER_TICK = 14;
+  C.rulerHtml = (id, o) => {
+    const n = Math.round((o.max - o.min) / o.step);
+    const major = n > 60 ? 10 : 5;
+    let t = '';
+    for (let i = 0; i <= n; i++) {
+      const v = o.min + i * o.step;
+      const big = i % major === 0;
+      t += '<i class="rk' + (big ? ' big' : '') + '">' + (big ? '<b>' + C.esc(C.num(v, o.dec || 0)) + '</b>' : '') + '</i>';
+    }
+    return '<div class="ruler" data-ruler="' + C.esc(id) + '">' +
+      '<div class="ruler-track" id="' + C.esc(id) + '" role="slider" tabindex="0" aria-label="' + C.esc(o.label) + '" aria-valuemin="' + o.min + '" aria-valuemax="' + o.max + '" aria-valuenow="' + o.value + '">' + t + '</div>' +
+      '<span class="ruler-pin" aria-hidden="true"></span></div>';
+  };
+  /* Devuelve { set(valor) } para mover la regla desde fuera (stepper o campo numérico) */
+  C.rulerMount = (root, id, o) => {
+    const tr = root.querySelector('#' + id);
+    const n = Math.round((o.max - o.min) / o.step);
+    const toIdx = (v) => Math.min(n, Math.max(0, Math.round((v - o.min) / o.step)));
+    const toVal = (i) => Math.round((o.min + i * o.step) * 1000) / 1000;
+    let idx = toIdx(o.value), raf = 0, silent = false;
+    const apply = () => { tr.setAttribute('aria-valuenow', toVal(idx)); };
+    const goto = (i, smooth) => { silent = true; tr.scrollTo({ left: i * RULER_TICK, behavior: smooth ? 'smooth' : 'auto' }); setTimeout(() => { silent = false; }, smooth ? 350 : 60); };
+    tr.scrollLeft = idx * RULER_TICK;
+    apply();
+    tr.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const i = Math.min(n, Math.max(0, Math.round(tr.scrollLeft / RULER_TICK)));
+        if (i === idx) return;
+        idx = i; apply();
+        if (navigator.vibrate) navigator.vibrate(4);
+        if (!silent && o.onChange) o.onChange(toVal(idx));
+      });
+    }, { passive: true });
+    tr.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+      if (d) { e.preventDefault(); idx = Math.min(n, Math.max(0, idx + d)); goto(idx, true); apply(); if (o.onChange) o.onChange(toVal(idx)); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); idx = e.key === 'Home' ? 0 : n; goto(idx, true); apply(); if (o.onChange) o.onChange(toVal(idx)); }
+    });
+    return { set(v) { idx = toIdx(v); goto(idx, true); apply(); } };
   };
 })();

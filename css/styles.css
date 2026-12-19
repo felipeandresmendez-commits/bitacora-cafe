@@ -55,7 +55,7 @@
 }
 
 /* ---------- Base ---------- */
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 [hidden] { display: none !important; }
 html { scroll-padding-top: 64px; }
 body {
@@ -402,10 +402,10 @@ svg.chart { width: 100%; min-width: 280px; height: auto; display: block; }
 .diag-tag.d-sobre, .diag-tag.d-intenso { color: var(--danger); }
 
 /* ---------- Hojas (sheets) ---------- */
-.backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); z-index: 60; opacity: 0; transition: opacity .3s var(--ease); }
+.backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); z-index: 75; opacity: 0; transition: opacity .3s var(--ease); }
 .backdrop.in { opacity: 1; }
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 92dvh; display: flex; flex-direction: column;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 76; max-height: 92dvh; display: flex; flex-direction: column;
   background: var(--bg); border-radius: 24px 24px 0 0; transform: translateY(100%); transition: transform .42s var(--ease);
   max-width: 640px; margin: 0 auto; box-shadow: 0 -10px 40px rgba(0,0,0,.18);
 }
@@ -539,6 +539,39 @@ svg.chart { width: 100%; min-width: 280px; height: auto; display: block; }
   .view-head { margin-bottom: 8px; }
   .tabs { --tab-h: 52px; }
 }
+/* ---------- Regla horizontal con imán (Mi ajuste) ---------- */
+.ruler { position: relative; background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow: hidden; }
+.ruler::before, .ruler::after { content: ''; position: absolute; top: 0; bottom: 0; width: 56px; z-index: 1; pointer-events: none; }
+.ruler::before { left: 0; background: linear-gradient(90deg, var(--surface), transparent); }
+.ruler::after { right: 0; background: linear-gradient(270deg, var(--surface), transparent); }
+.ruler-track { display: flex; align-items: flex-end; height: 72px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 calc(50% - 7px); overscroll-behavior-x: contain; outline-offset: -3px; }
+.ruler-track::-webkit-scrollbar { display: none; }
+.rk { position: relative; flex: 0 0 14px; height: 100%; scroll-snap-align: center; scroll-snap-stop: normal; font-style: normal; }
+.rk::before { content: ''; position: absolute; left: 50%; bottom: 26px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--faint); opacity: .55; }
+.rk.big::before { height: 24px; opacity: 1; background: var(--muted); }
+.rk b { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font: 600 12px/1 var(--font-num); color: var(--muted); white-space: nowrap; }
+.ruler-pin { position: absolute; left: 50%; top: 10px; bottom: 22px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); z-index: 2; pointer-events: none; }
+.dose-lim { margin: 0; padding: 0 4px; }
+.dose-lim.at-limit { color: var(--accent); font-weight: 600; }
+.stepper button:disabled { opacity: .35; }
+
+/* ---------- Bebidas (chai, vainilla) ---------- */
+.ing-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--r-group); box-shadow: var(--shadow); overflow: hidden; }
+.ing-list li { display: grid; grid-template-columns: minmax(78px, auto) minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 11px 16px; font-size: 15px; position: relative; }
+.ing-list li + li::before { content: ''; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--sep); transform: scaleY(.5); transform-origin: top; }
+.ing-q { font-weight: 600; white-space: nowrap; }
+.ing-n { overflow-wrap: anywhere; }
+.ing-n small { display: block; color: var(--muted); font-size: 13px; }
+ol.pasos-txt { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
+.vasos-n { min-width: 40px; text-align: center; font-size: 22px; font-weight: 600; }
+
+/* ---------- Leer etiqueta (OCR) ---------- */
+.scan { display: flex; flex-direction: column; gap: 8px; }
+.scan .btn { width: 100%; cursor: pointer; }
+.scan .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.scan .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scan .hint { margin: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
 }

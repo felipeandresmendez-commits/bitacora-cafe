@@ -9,6 +9,7 @@ Reglas de producción para trabajar en este repositorio. Son **obligatorias**: s
 - Persistencia **solo en el dispositivo**: `localStorage`, clave `bitacora-cafe.v1` (`js/store.js`). No hay backend, cuentas ni base de datos.
 - Offline con `sw.js` (lista `CORE` + `VERSION`) y `manifest.webmanifest`.
 - Estilos en un solo archivo `css/styles.css` con tokens CSS (`--accent`, `--surface`, `--tab-h`, `--safe-b`…), tema claro/oscuro automático.
+- Única dependencia de terceros, **autoalojada** en `vendor/tesseract/` (Tesseract.js 5, Apache-2.0; núcleo WASM y datos de idioma spa+eng): OCR de etiquetas en el dispositivo, sin red ni claves. No está en `CORE` (pesa ~13 MB): el service worker la guarda al primer uso. Excluida de ESLint y de la búsqueda de secretos.
 - Sin orígenes de terceros: tipografía del sistema (SF Pro en Apple), sin Google Fonts. Diseño documentado en `DESIGN.md`.
 - Servidor local: `python3 -m http.server 5180` (configurado en `.claude/launch.json`).
 
@@ -20,6 +21,8 @@ Reglas de producción para trabajar en este repositorio. Son **obligatorias**: s
 | `js/schema.js` | Esquemas estrictos (`C.schema`) para importar, cargar y guardar |
 | `js/ui.js` | Hojas modales, toasts, confirmaciones, íconos, gráfico, `resizeImage` |
 | `js/patron.js` | Patrones de vertido (vista desde arriba): geometría pura y visor SVG animado |
+| `js/bebidas.js` | Bebidas sin molino (chai latte, jarabe de vainilla): ingredientes escalados por vasos; se ven en Recetas → chip «Bebidas» |
+| `js/etiqueta.js` | Lee la bolsa de café desde una foto: OCR en el dispositivo + intérprete de texto (`C.etiquetaParse`) |
 | `js/view-*.js` | Vistas Preparar, Recetas, Bitácora, Equipo |
 | `js/cronometro.js` | Modo preparación (temporizador) y registro |
 
@@ -33,6 +36,8 @@ Convenciones: código y textos de UI en **español**; no introducir dependencias
 - Temperatura: nunca un valor fijo por receta. Con café elegido sale de `C.tempPerfil` (proceso, tueste, perfil de sabor y origen: naturales/fermentados 88–91 °C, chocolate/caramelo 92–93 °C, lavado claro etíope 94–96 °C) y la receta solo empuja ±2 °C dentro de la banda; sin café, la receta con el agua hirviendo templada a 95 °C. Tueste y proceso no llevan °C propios en `data.js`.
 - Métodos: `settings.favMetodo` (por defecto `v60`) y `settings.metodos` (fila principal). El favorito siempre existe y va primero (`sanitize`), la app abre en él (`store.openFavorite`) y todo pasa por `C.schema`.
 - Patrones de vertido: cada paso `pour`/`swirl`/`stir` de un goteador lleva `pat` (`C.PATRONES`, coherente con `C.PATRON_KIND`; el motor completa los que falten). El visor se dibuja con el reloj real (fracción = tiempo del paso / duración), se congela en pausa y con `prefers-reduced-motion` muestra el patrón completo quieto con flecha. No agregar animaciones CSS libres al visor. Los campos `corto` (flag de formato del ZP6) y `abrev` (nombre corto del molino) son distintos: no mezclarlos.
+- Dosis: cada receta oficial puede llevar `dosisRango` (g de café, mapa `DOSIS_REC` en `data.js`); sin él vale el del método (`C.dosisRango`). El tope se aplica en Preparar (stepper, presets y `C.current`). En V60, Kalita y Chemex la molienda sube/baja con la dosis respecto a la de la receta (`compute`, ±12 %/−6 % máx.).
+- Al terminar el cronómetro la preparación se guarda sola en la bitácora (`autoGuardar`, sin valoración) y deja de haber preparación en curso; valorar es opcional (`C.openLog(..., existing, titulo)`).
 - Cronómetro: el tiempo se calcula SIEMPRE con marcas de reloj (`Date.now()` − inicio − pausas); nunca sumar segundos en un intervalo. Al volver de segundo plano se repinta y se vuelve a pedir el Wake Lock.
 - Recetas nuevas: fuente verificable (`https://`) o marcarla como técnica genérica sin atribuirla a una persona; pasos con el formato del motor (`pour/swirl/stir/wait/press/end`, `to` acumulado de 0 a 1, terminar en `end` = `fin`). `tests/catalog.test.js` lo verifica.
 
@@ -46,7 +51,7 @@ Convenciones: código y textos de UI en **español**; no introducir dependencias
 - `.env*`, `*.pem` y `*.key` deben estar en `.gitignore` (ya lo están). Antes de cada commit/deploy, verifica:
   ```sh
   grep -nE '\.env' .gitignore
-  grep -rnEi '(api[_-]?key|secret|token|password|bearer|sk_live|sk_test|AIza[0-9A-Za-z_-]{20,})' --include='*.js' --include='*.html' --include='*.json' --include='*.webmanifest' . | grep -v node_modules
+  grep -rnEi '(api[_-]?key|secret|token|password|bearer|sk_live|sk_test|AIza[0-9A-Za-z_-]{20,})' --include='*.js' --include='*.html' --include='*.json' --include='*.webmanifest' . | grep -v 'node_modules\|^./vendor/'
   ```
   Cualquier coincidencia real bloquea el cambio.
 - No subir respaldos JSON de usuarios reales, fotos personales ni archivos `.env` a Netlify Drop (se publica la carpeta completa).
@@ -126,11 +131,11 @@ node -e "const s=require('fs').readFileSync('sw.js','utf8');const l=[...s.matchA
 # 5. Búsqueda de secretos (sección 1.1) — debe salir vacía
 
 # 6. Pruebas de esquema y catálogo (receta × molino × perfil × tueste)
-node tests/schema.test.js && node tests/catalog.test.js && node tests/brain.test.js && node tests/patron.test.js
+node tests/schema.test.js && node tests/catalog.test.js && node tests/brain.test.js && node tests/patron.test.js && node tests/etiqueta.test.js
 
 # 7. Si tocaste UI: prueba a 375 px en Chrome headless (servidor en :5180)
 #    npm i --prefix /tmp/cafe-test puppeteer-core@23   (una vez, fuera del proyecto)
-NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-375.test.js && NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-prep.test.js
+NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-375.test.js && NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-prep.test.js && NODE_PATH=/tmp/cafe-test/node_modules node tests/ui-nuevo.test.js
 ```
 
 Además, para cualquier cambio de UI:

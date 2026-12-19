@@ -1,6 +1,6 @@
 // Linter mínimo sin dependencias locales. Ejecutar: npx --yes eslint@9 .
 export default [
-  { ignores: ['.claude/**', '.impeccable/**', 'assets/**'] },
+  { ignores: ['.claude/**', '.impeccable/**', 'assets/**', 'vendor/**'] },
   {
     files: ['tests/**/*.js'],
     languageOptions: {

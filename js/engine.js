@@ -32,6 +32,13 @@
   C.grinder = (id) => C.byId(C.GRINDERS, id) || C.GRINDERS[0];
   C.tune = (id) => C.byId(C.TUNES, id) || C.TUNES[1];
 
+  /* Rango de café (g) de una receta: el suyo si lo declara; si no, el del método. Siempre contiene la dosis base. */
+  C.dosisRango = (rec) => {
+    const m = C.method(rec.metodo).dosis;
+    const r = rec.dosisRango || [m.min, m.max];
+    return [Math.min(r[0], rec.dosis), Math.max(r[1], rec.dosis)];
+  };
+
   C.nearestLevel = (um) =>
     C.GRIND_LEVELS.reduce((best, l) => (Math.abs(l.um - um) < Math.abs(best.um - um) ? l : best), C.GRIND_LEVELS[0]);
 
@@ -267,6 +274,13 @@
     let grindFactor = 1 + tune.grind;
     const rost = bean && C.ROASTS[bean.tueste];
     if (rost) grindFactor += rost.grind;
+    /* Más café = lecho más hondo en el filtro = drenaje más lento: la molienda sube (o baja) con la dosis
+       respecto a la de la receta. Solo en goteadores; en inmersión y presión la dosis no cambia el drenaje. */
+    let dosisGrind = 0;
+    if (['v60', 'kalita', 'chemex'].includes(rec.metodo) && rec.dosis > 0) {
+      dosisGrind = clamp(0.12 * Math.log2(dosis / rec.dosis), -0.06, 0.12);
+      grindFactor += dosisGrind;
+    }
 
     /* Semáforo de frescura */
     const fr = C.frescura(bean);
@@ -374,7 +388,12 @@
     if (rec.metodo === 'espresso' && dosis > 21) notas.push('Más de 21 g puede exceder la capacidad de tu canasta. Revisa su tamaño.');
     if (rec.metodo === 'moka') notas.push('En la moka el agua la define el tamaño de la cafetera: ajusta los gramos al filtro, no al revés.');
     if (rec.metodo === 'coldbrew' && agua > 1200) notas.push('Revisa que el agua y el café quepan en tu jarra o frasco.');
-    if (dosis > 20 && ['v60', 'kalita'].includes(rec.metodo)) notas.push('Con más de 20 g el drenaje se alarga: toma los tiempos como referencia, no como regla.');
+    if (Math.abs(dosisGrind) >= 0.01) {
+      const pct = Math.round(Math.abs(dosisGrind) * 100);
+      notas.push(dosisGrind > 0
+        ? 'Con ' + C.num(dosis, 1) + ' g (la receta usa ' + C.num(rec.dosis, 1) + ' g) el lecho es más hondo y drena más lento: subimos la molienda ~' + pct + ' %. Toma los tiempos como referencia.'
+        : 'Con ' + C.num(dosis, 1) + ' g (la receta usa ' + C.num(rec.dosis, 1) + ' g) el lecho es más bajo y drena más rápido: bajamos la molienda ~' + pct + ' %.');
+    }
     if (sel.offset) notas.push('Se aplica tu ajuste personal del molino (' + (sel.offset > 0 ? '+' : '') + C.num(sel.offset, 2) + ').');
 
     return {

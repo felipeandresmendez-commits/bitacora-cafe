@@ -185,12 +185,12 @@
   C.METHODS = [
     {
       id: 'v60', cat: 'pourover', nombre: 'Hario V60', tag: 'V60', familia: 'Filtro', desc: 'Taza limpia y brillante. Tú controlas el vertido.',
-      dosis: { def: 15, min: 6, max: 40, paso: 1, presets: [12, 15, 20, 30] },
+      dosis: { def: 15, min: 6, max: 35, paso: 1, presets: [12, 15, 20, 30] },
       aguaLabel: 'Agua', equipo: 'V60, filtro de papel, balanza, jarra de cuello de ganso'
     },
     {
       id: 'kalita', cat: 'pourover', nombre: 'Kalita Wave', tag: 'Kalita', familia: 'Filtro', desc: 'Fondo plano: más parejo y perdona errores de vertido.',
-      dosis: { def: 20, min: 8, max: 40, paso: 1, presets: [15, 20, 30] },
+      dosis: { def: 20, min: 8, max: 35, paso: 1, presets: [15, 20, 30] },
       aguaLabel: 'Agua', equipo: 'Kalita Wave 155 o 185, filtro de papel, balanza'
     },
     {
@@ -838,9 +838,24 @@
     'cold-concentrado': ['Concentrado, chocolatoso y suave.', 'Diluir con leche, agua o hielo a gusto.'],
     'cold-starbucks': ['Suave y fácil de tomar.', 'Quien tiene la jarra con filtro de Starbucks.']
   };
+  /* Rango de café (g) que tiene sentido para cada receta oficial: más allá, el lecho se vuelve demasiado hondo
+     (filtros), no cabe en la cámara (AeroPress, canasta, moka) o la receta pierde su razón de ser (una taza).
+     Sin entrada aquí, vale el rango del método (C.METHODS[].dosis). */
+  const DOSIS_REC = {
+    'v60-hoffmann-ultimate': [10, 35], 'v60-hoffmann-1taza': [10, 22], 'v60-46-clasico': [10, 30], 'v60-46-dulce': [10, 30],
+    'v60-46-brillante': [10, 30], 'v60-rao': [12, 30], 'v60-dos-vertidos': [10, 30], 'v60-hedrick-121': [12, 30], 'v60-japones-helado': [15, 30],
+    'kalita-base': [10, 35], 'chemex-clasica': [20, 60],
+    'aeropress-hoffmann': [10, 20], 'aeropress-invertida': [10, 20], 'aeropress-gagne': [10, 20], 'aeropress-wendelboe': [10, 18],
+    'aeropress-faux-espresso': [14, 24], 'aeropress-tonic': [14, 24],
+    'french-hoffmann': [20, 60], 'french-clasica': [15, 60], 'clever-base': [12, 30],
+    'switch-kasuya-devil': [12, 28], 'switch-chronicler-5050': [12, 28], 'switch-helado': [15, 28],
+    'espresso-clasico': [14, 22], 'espresso-tonic': [14, 22], 'espresso-ristretto': [14, 22], 'espresso-lungo': [14, 22],
+    'cold-hot-bloom': [30, 120], 'cold-starbucks': [50, 90]
+  };
   C.RECIPES.forEach((r) => {
     r.builtIn = true; /* biblioteca oficial: no se puede borrar, solo duplicar */
     if (NOTAS[r.id]) { r.perfil = NOTAS[r.id][0]; r.ideal = NOTAS[r.id][1]; }
+    if (DOSIS_REC[r.id]) r.dosisRango = DOSIS_REC[r.id];
   });
 
   /* ---------- Cafés de ejemplo (los de tu bitácora original) ---------- */

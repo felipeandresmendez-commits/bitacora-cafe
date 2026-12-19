@@ -12,6 +12,11 @@ App web para preparar café: eliges **método**, **receta**, **molino** y **caf�
 - **Métodos favoritos**: la fila de Preparar muestra solo los métodos que eliges, con tu favorito primero (marcado con estrella, por defecto Hario V60); el resto está detrás de "···". La app siempre abre en tu favorito y la selección se guarda.
 - **Patrón de vertido**: cada paso de los goteadores (V60, Kalita, Chemex, Switch) indica cómo verter (espiral lenta, espiral, pulso fino, chorro al centro, giro del V60) y el cronómetro lo dibuja desde arriba, sincronizado con el reloj; con "Reducir movimiento" se muestra quieto con una flecha de dirección.
 - **Brújula del café**: al registrar marcas "¿Cómo salió hoy?" (equilibrado, ácido/aguado, amargo/seco, muy débil, muy intenso) y la app guarda un consejo concreto en los clics de tu molino para la próxima taza con ese café y método.
+- **Límites de dosis por receta**: cada receta tiene su rango de café (p. ej. V60 hasta 35 g) y, en V60, Kalita y Chemex, la molienda se ajusta sola si usas más o menos café que la receta.
+- **Leer la bolsa con la cámara**: en «Nuevo café», una foto rellena nombre, origen, notas, tueste, proceso, fecha y peso. El OCR corre en tu teléfono (Tesseract.js autoalojado en `vendor/`), la foto no sale de él; la primera vez necesita conexión para preparar el lector.
+- **Bebidas**: chai latte (clásico, concentrado, helado, dirty chai, de vainilla) y bebidas con jarabe de vainilla, con ingredientes escalados por vasos.
+- **Regla de molienda**: «Mi ajuste» se mueve deslizando una regla horizontal con imán, además de los botones.
+- **Guardado automático**: al terminar el temporizador la preparación queda en la bitácora; valorarla es opcional.
 - **Modo preparación**: temporizador a pantalla completa, meta de balanza en vivo, avisos sonoros, pantalla encendida.
 - **Bitácora**: valoración, sabor y notas; "Repetir" recarga la misma preparación; sugiere ajustes del molino.
 - **Respaldo**: exporta/importa tus datos en un archivo JSON.

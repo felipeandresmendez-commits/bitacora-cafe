@@ -11,7 +11,8 @@
     const rec = C.recipeById(st, st.session.receta) || C.allRecipes(st).find((r) => r.metodo === st.session.metodo);
     const grinder = C.grinder(st.settings.grinder);
     const bean = st.beans.find((b) => b.id === st.session.bean) || null;
-    const dosis = st.session.dosis != null ? st.session.dosis : rec.dosis;
+    const rg = C.dosisRango(rec);
+    const dosis = st.session.dosis != null ? Math.min(rg[1], Math.max(rg[0], st.session.dosis)) : rec.dosis;
     return { rec, grinder, bean, dosis, offset: st.settings.offsets[grinder.id] || 0, tune: st.session.tune };
   };
   C.currentResult = () => {
@@ -98,7 +99,8 @@
     const ratio = r.ratioAgua;
     const val = modo === 'agua' ? r.agua : c.dosis;
     const step = modo === 'agua' ? (c.rec.metodo === 'espresso' ? 1 : 10) : m.dosis.paso;
-    const presets = m.dosis.presets.map((p) => {
+    const rg = C.dosisRango(c.rec);
+    const presets = m.dosis.presets.filter((p) => p >= rg[0] && p <= rg[1]).map((p) => {
       const lab = modo === 'agua' ? Math.round(p * ratio) + ' ' + u : num(p, 1) + ' g';
       return '<button class="chip" data-act="preset" data-v="' + p + '" aria-pressed="' + (Math.abs(p - c.dosis) < 0.05) + '">' + lab + '</button>';
     }).join('');
@@ -106,11 +108,12 @@
       '<div class="seg" role="group" aria-label="Medir por"><button data-act="dose-mode" data-v="cafe" aria-pressed="' + (modo === 'cafe') + '">Por café</button><button data-act="dose-mode" data-v="agua" aria-pressed="' + (modo === 'agua') + '">Por ' + esc(m.aguaLabel.toLowerCase()) + '</button></div>' +
       '<div class="dose-row">' +
       '<div class="stepper" role="group" aria-label="' + (modo === 'agua' ? 'Cantidad de agua' : 'Gramos de café') + '">' +
-      '<button type="button" data-act="dose-step" data-v="-1" aria-label="Menos">' + C.icon('minus') + '</button>' +
+      '<button type="button" data-act="dose-step" data-v="-1" aria-label="Menos"' + (c.dosis <= rg[0] ? ' disabled' : '') + '>' + C.icon('minus') + '</button>' +
       '<input id="dose-input" type="number" inputmode="decimal" step="' + step + '" value="' + num(val, 1) + '" aria-label="' + (modo === 'agua' ? 'Cantidad de agua' : 'Gramos de café') + '">' +
-      '<button type="button" data-act="dose-step" data-v="1" aria-label="Más">' + C.icon('plus') + '</button></div>' +
+      '<button type="button" data-act="dose-step" data-v="1" aria-label="Más"' + (c.dosis >= rg[1] ? ' disabled' : '') + '>' + C.icon('plus') + '</button></div>' +
       '<div class="dose-water" id="dose-sum">' + doseSum(c, r, modo) + '</div></div>' +
-      '<div class="chips" id="presets">' + presets + '</div></div>';
+      '<div class="chips" id="presets">' + presets + '</div>' +
+      '<p class="hint dose-lim' + (c.dosis >= rg[1] || c.dosis <= rg[0] ? ' at-limit' : '') + '">Para esta receta: ' + num(rg[0], 0) + ' a ' + num(rg[1], 0) + ' g de café' + (c.dosis >= rg[1] ? '. Es el máximo: más café no cabe bien en el equipo.' : c.dosis <= rg[0] ? '. Es el mínimo recomendado.' : '. Si subes la dosis, la molienda se ajusta sola.') + '</p></div>';
   }
   function doseSum(c, r, modo) {
     const u = waterUnit(c.rec);
@@ -285,8 +288,8 @@
   function setDose(v, silent) {
     const st = S();
     const c = C.current();
-    const m = C.method(c.rec.metodo);
-    v = Math.min(m.dosis.max, Math.max(m.dosis.min, Math.round(v * 10) / 10));
+    const rg = C.dosisRango(c.rec);
+    v = Math.min(rg[1], Math.max(rg[0], Math.round(v * 10) / 10));
     st.session.dosis = v;
     C.store.save();
     if (!silent) refresh();
