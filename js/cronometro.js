@@ -16,7 +16,7 @@
   });
 
   let audio = null, wake = null, timerId = null, overlay = null;
-  let lastIdx = -2, lastTick = null, rafId = null;
+  let lastIdx = -2, lastTick = null, rafId = null, lastNext = null, lastSeg = -2;
 
   /* Preparación ya terminada y guardada: vive solo mientras la pantalla final está abierta */
   let doneA = null;
@@ -101,19 +101,19 @@
     a.snap.pasos.forEach((p, i) => { if (p.t <= e) idx = i; });
     return idx;
   }
+  /* Agua: v = lo que debería marcar la balanza ahora; next = el vertido que sigue o el que está en curso
+     (su meta es el número que se persigue en la balanza); pouring = ya empezó ese vertido */
   function waterTarget(a, e) {
     const pours = a.snap.pasos.filter((p) => p.kind === 'pour');
-    let v = 0, meta = pours.length ? pours[0].total : a.snap.agua;
+    let v = 0;
     for (const p of pours) {
       if (e >= p.t) {
         const k = p.dur ? Math.min(1, (e - p.t) / p.dur) : 1;
         v = p.prevTotal + (p.total - p.prevTotal) * k;
-        meta = e < p.t + p.dur ? p.total : meta;
       }
     }
-    const next = pours.find((p) => e < p.t + p.dur);
-    meta = next ? next.total : a.snap.agua;
-    return { v, meta };
+    const next = pours.find((p) => e < p.t + p.dur) || null;
+    return { v, meta: next ? next.total : a.snap.agua, next, idx: next ? pours.indexOf(next) : -1, pouring: !!next && e >= next.t, left: next ? Math.max(0, Math.ceil(next.t - e)) : 0 };
   }
 
   /* ---------- Render ---------- */
@@ -165,24 +165,42 @@
       const hasGauge = s.pasos.some((p) => p.kind === 'pour') && !s.largo;
       /* Goteadores vistos desde arriba: dibujo del patrón de vertido del paso actual */
       const pv = C.patron.aplica(s.metodo) && s.pasos.some((p) => p.pat);
-      /* Anillo de agua: se llena con lo que debería marcar la balanza (o con el tiempo si no hay vertidos);
-         una marca por cada meta de vertido */
-      const R = 100, L = 2 * Math.PI * R;
-      const ticks = hasGauge ? s.pasos.filter((p) => p.kind === 'pour' && s.agua > 0 && p.total < s.agua).map((p) => {
-        const ang = (Math.min(1, p.total / s.agua) * 360 - 90) * Math.PI / 180;
-        /* Muesca: un corte del color del fondo que atraviesa la pista (igual que en el anillo pequeño de la ficha) */
-        const c = Math.cos(ang), n = Math.sin(ang);
-        return '<line x1="' + (110 + (R - 8) * c).toFixed(1) + '" y1="' + (110 + (R - 8) * n).toFixed(1) + '" x2="' + (110 + (R + 8) * c).toFixed(1) + '" y2="' + (110 + (R + 8) * n).toFixed(1) + '"/>';
-      }).join('') : '';
+      /* El anillo es la balanza: se llena con el agua que debería marcar, el tramo del vertido en curso queda
+         resaltado y su meta lleva una marca; los números de afuera son las metas acumuladas de cada vertido.
+         Sin vertidos (o en remojos largos) el anillo es el tiempo y el reloj va dentro. */
+      const R = 116, L = 2 * Math.PI * R;
+      let marks = '', labels = '';
+      if (hasGauge) {
+        const pours = s.pasos.filter((p) => p.kind === 'pour');
+        let lastAng = -99;
+        pours.forEach((p, k) => {
+          const f = Math.min(1, p.total / s.agua), ang = f * 360, rad = (ang - 90) * Math.PI / 180;
+          const c = Math.cos(rad), n = Math.sin(rad);
+          if (f < 1) marks += '<line x1="' + (150 + (R - 10) * c).toFixed(1) + '" y1="' + (150 + (R - 10) * n).toFixed(1) + '" x2="' + (150 + (R + 10) * c).toFixed(1) + '" y2="' + (150 + (R + 10) * n).toFixed(1) + '"/>';
+          /* Sin amontonar: si dos metas quedan a menos de 16° una de otra, solo se rotula la última */
+          const prev = labels && ang - lastAng < 16;
+          if (prev) labels = labels.replace(/<text[^>]*data-k="[0-9]+"[^>]*>[^<]*<\/text>$/, '');
+          labels += '<text class="bz" data-k="' + k + '" x="' + (150 + 144 * c).toFixed(1) + '" y="' + (150 + 144 * n).toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + esc(p.total) + '</text>';
+          lastAng = ang;
+        });
+      }
+      const ringSvg = '<svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle class="trk" cx="150" cy="150" r="' + R + '"/>' +
+        (hasGauge ? '<circle class="seg" id="bseg" cx="150" cy="150" r="' + R + '" stroke-dasharray="0 ' + L.toFixed(1) + '" transform="rotate(-90 150 150)"/>' : '') +
+        '<circle class="prog" id="bring" cx="150" cy="150" r="' + R + '" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + L.toFixed(1) + '" transform="rotate(-90 150 150)"/>' +
+        (hasGauge ? '<g class="ticks">' + marks + '</g><circle class="mark" id="bmark" r="9" cx="150" cy="34"/><g class="bezel">' + labels + '</g>' : '') + '</svg>';
+      const nSteps = s.pasos.filter((p) => p.kind !== 'end').length;
       bc.innerHTML =
-        '<div class="dial"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="trk" cx="110" cy="110" r="' + R + '"/>' +
-        '<circle class="prog" id="bring" cx="110" cy="110" r="' + R + '" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + L.toFixed(1) + '" transform="rotate(-90 110 110)"/><g class="ticks">' + ticks + '</g></svg>' +
-        '<div class="dial-c"><div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div>' +
-        (hasGauge ? '<div class="dial-g"><b id="bg">0 ' + esc(u) + '</b><span id="bmeta"></span></div>' : '') + '<span class="dial-s" id="bstate"></span></div></div>' +
+        (hasGauge ? '<div class="brew-clock"><div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div><div class="clock-r"><span class="dial-s" id="bstate"></span><span class="step-n" id="bstep" data-n="' + nSteps + '"></span></div></div>' : '') +
+        '<div class="dial' + (hasGauge ? ' gauge' : '') + '">' + ringSvg +
+        (hasGauge
+          ? '<div class="dial-c"><span class="tg-l" id="bgl"></span><span class="tg-v"><b id="bg"></b><small>' + esc(u) + '</small></span><span class="tg-s" id="bgs"></span></div>'
+          : '<div class="dial-c"><div class="brew-time' + (s.largo ? ' long' : '') + '" id="bt" role="timer" aria-live="off"></div><span class="dial-s" id="bstate"></span></div>') + '</div>' +
         (key === 'listo' ? '<p class="brew-recap" id="brecap"></p>' : '') +
         '<div class="brew-now' + (pv ? ' has-viz' : '') + '">' + (pv ? '<div class="viz" id="viz"></div>' : '') +
         '<div class="bn-t"><span class="big" id="bnow"></span><span class="small" id="bdet"></span>' + (pv ? '<span class="pat-now" id="bpat"></span>' : '') + '</div></div>' +
         '<div class="brew-next" id="bnext"></div>';
+      bc.dataset.gauge = hasGauge ? '1' : '';
+      lastNext = null; lastSeg = -2;
       if (pv) C.patron.mount(C.$('#viz', overlay));
       ctrl.innerHTML = key === 'listo'
         ? '<button class="btn ghost" data-b="discard">Cancelar</button><button class="btn" data-b="go">' + (s.largo ? 'Empezar remojo' : 'Iniciar') + '</button>'
@@ -202,8 +220,7 @@
       C.$('#bnow', overlay).textContent = 'Muele a ' + s.settingMain + ' ' + s.unidad + (s.settingExtra ? ' (' + s.settingExtra + ')' : '') + ' y deja la balanza en cero';
       C.$('#bdet', overlay).textContent = 'Primer paso: ' + (s.pasos[0].kind === 'pour' ? s.pasos[0].titulo : s.pasos[0].text);
       C.$('#bnext', overlay).textContent = s.largo ? 'Tiempo de remojo: ' + C.duracion(s.total) : '';
-      const bg = C.$('#bmeta', overlay);
-      if (bg) bg.textContent = 'meta ' + s.pasos.find((p) => p.kind === 'pour').total + ' ' + u;
+      gaugePaint(a, 0);
       vizUpdate(a, e);
       return;
     }
@@ -233,19 +250,55 @@
       C.$('#bnow', overlay).textContent = cur.kind === 'pour' ? cur.titulo : cur.text;
       C.$('#bdet', overlay).textContent = cur.kind === 'pour' ? (cur.detalle || '') : '';
     }
+    /* Tarjeta "Después": cuánto falta y, si es un vertido, la cantidad en grande */
+    const nb = C.$('#bnext', overlay);
+    let nhtml = '';
     if (nxt) {
       const dt = Math.max(0, Math.ceil(nxt.t - e));
-      C.$('#bnext', overlay).textContent = 'Siguiente en ' + (s.largo ? C.duracion(dt) : C.mmss(dt)) + ' · ' + (nxt.kind === 'pour' ? nxt.titulo : nxt.text);
-    } else C.$('#bnext', overlay).textContent = '';
+      const when = 'en ' + (s.largo ? C.duracion(dt) : C.mmss(dt));
+      nhtml = nxt.kind === 'pour'
+        ? '<span class="nx-k">Después · ' + esc(when) + '</span><span class="nx-t">Hasta ' + esc(nxt.total) + ' ' + esc(u) + '</span><b class="nx-g">+' + esc(nxt.agua) + '<small>' + esc(u) + '</small></b>'
+        : '<span class="nx-k">Después · ' + esc(when) + '</span><span class="nx-t">' + esc(nxt.text) + '</span>';
+    }
+    if (nhtml !== lastNext) { nb.innerHTML = nhtml; lastNext = nhtml; }
+    nb.classList.toggle('is-pour', !!nxt && nxt.kind === 'pour');
 
-    const bgEl = C.$('#bg', overlay);
-    if (bgEl) {
-      const wt = waterTarget(a, e);
-      bgEl.textContent = Math.round(wt.v) + ' ' + u;
-      C.$('#bmeta', overlay).textContent = 'meta ' + wt.meta + ' ' + u;
-      setRing(s.agua > 0 ? wt.v / s.agua : 0);
-    } else setRing(s.total > 0 ? e / s.total : 0);
+    const stEl = C.$('#bstep', overlay);
+    if (stEl) stEl.textContent = 'Paso ' + Math.min(Math.max(idx + 1, 1), +stEl.dataset.n) + ' de ' + stEl.dataset.n;
+    gaugePaint(a, e);
     vizUpdate(a, e);
+  }
+
+  /* Anillo-balanza: número grande = la meta que se persigue en la balanza (el vertido en curso o, mientras
+     se espera, el que sigue); el tramo de ese vertido se resalta en el anillo y su meta lleva una marca. */
+  function gaugePaint(a, e) {
+    const s = a.snap, u = s.unit;
+    const g = C.$('#bg', overlay);
+    if (!g) { setRing(s.total > 0 ? e / s.total : 0); return; }
+    const wt = waterTarget(a, e), nx = wt.next;
+    let lab, sub;
+    if (!nx) { lab = 'En la balanza'; sub = 'Deja drenar'; }
+    else if (s.metodo === 'espresso') { lab = 'Salida en taza hasta'; sub = '+' + nx.agua + ' ' + u + (wt.pouring || a.estado === 'listo' ? '' : ' · en ' + C.mmss(wt.left)); }
+    else if (a.estado === 'listo') { lab = 'Primer vertido hasta'; sub = '+' + nx.agua + ' ' + u; }
+    else if (wt.pouring) { lab = 'Vierte hasta'; sub = '+' + nx.agua + ' ' + u; }
+    else { lab = 'Siguiente vertido hasta'; sub = '+' + nx.agua + ' ' + u + ' · en ' + C.mmss(wt.left); }
+    const val = String(nx ? nx.total : s.agua);
+    if (g.textContent !== val) g.textContent = val;
+    C.$('#bgl', overlay).textContent = lab;
+    C.$('#bgs', overlay).textContent = sub;
+    if (wt.idx !== lastSeg) {
+      lastSeg = wt.idx;
+      const R = 116, L = 2 * Math.PI * R;
+      const p0 = nx ? nx.prevTotal / s.agua : 1, p1 = nx ? Math.min(1, nx.total / s.agua) : 1;
+      const seg = C.$('#bseg', overlay), mk = C.$('#bmark', overlay);
+      seg.setAttribute('stroke-dasharray', Math.max(0, (p1 - p0) * L).toFixed(1) + ' ' + L.toFixed(1));
+      seg.setAttribute('stroke-dashoffset', (-p0 * L).toFixed(1));
+      const ang = (p1 * 360 - 90) * Math.PI / 180;
+      mk.setAttribute('cx', (150 + R * Math.cos(ang)).toFixed(1)); mk.setAttribute('cy', (150 + R * Math.sin(ang)).toFixed(1));
+      mk.style.opacity = nx ? 1 : 0;
+      C.$$('.bz', overlay).forEach((t) => t.classList.toggle('on', Number(t.dataset.k) === wt.idx));
+    }
+    setRing(s.agua > 0 ? wt.v / s.agua : 0);
   }
 
   /* Patrón de vertido del paso actual, sincronizado con el reloj real: se dibuja hasta la fracción
@@ -285,7 +338,7 @@
   function setRing(f) {
     const ring = overlay && C.$('#bring', overlay);
     if (!ring) return;
-    const L = 2 * Math.PI * 100;
+    const L = parseFloat(ring.getAttribute('stroke-dasharray'));
     ring.setAttribute('stroke-dashoffset', (L * (1 - Math.max(0, Math.min(1, f)))).toFixed(1));
   }
 

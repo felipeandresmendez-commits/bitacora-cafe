@@ -452,31 +452,48 @@ svg.chart { width: 100%; min-width: 280px; height: auto; display: block; }
 .brew-top .t { flex: 1; min-width: 0; text-align: center; }
 .brew-top h2 { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brew-top p { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brew-center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 20px; max-width: 520px; width: 100%; margin: 0 auto; min-height: 0; }
-.dial { position: relative; width: min(74vw, 46dvh, 320px); aspect-ratio: 1; flex: none; }
-.ring { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ring .trk { fill: none; stroke: var(--fill); stroke-width: 9; }
-.ring .prog { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: butt; transition: stroke-dashoffset .3s linear; }
+.brew-center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; max-width: 520px; width: 100%; margin: 0 auto; min-height: 0; }
+.dial { position: relative; width: min(100%, 48dvh, 400px); aspect-ratio: 1; flex: none; container-type: inline-size; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ring .trk { fill: none; stroke: var(--fill); stroke-width: 16; }
+.ring .seg { fill: none; stroke: var(--accent); stroke-width: 16; opacity: .3; transition: stroke-dasharray .45s var(--ease), stroke-dashoffset .45s var(--ease); }
+.ring .prog { fill: none; stroke: var(--accent); stroke-width: 16; stroke-linecap: butt; transition: stroke-dashoffset .3s linear; }
 .ring .ticks line { stroke: var(--bg); stroke-width: 3.5; stroke-linecap: butt; }
+.ring .mark { fill: var(--bg); stroke: var(--accent); stroke-width: 4.5; transition: opacity .2s; }
+.ring .bz { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 500; fill: var(--muted); transition: fill .2s; }
+.ring .bz.on { fill: var(--accent); font-size: 19px; font-weight: 700; }
 .dial.paused .brew-time { opacity: .45; }
 .dial-s { font-size: 13px; font-weight: 600; color: var(--accent); min-height: 0; }
 .dial-s:empty { display: none; }
-.dial-c { position: absolute; inset: 14%; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; }
+.dial-c { position: absolute; inset: 17%; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; }
 .brew-time { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 300; font-size: clamp(52px, 17vw, 80px); line-height: 1; letter-spacing: -0.04em; }
 .brew-time.long { font-size: clamp(38px, 12vw, 56px); }
-.dial-g { display: grid; gap: 0; justify-items: center; font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.dial-g b { font-size: 22px; font-weight: 600; color: var(--accent); }
-.dial-g span { font-size: 13px; color: var(--muted); }
+/* Modo balanza: el número grande es la meta de agua; el reloj pasa arriba */
+.brew-clock { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.brew-clock .brew-time { font-size: clamp(40px, 12.5vw, 56px); }
+.clock-r { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.step-n { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dial.gauge.paused .tg-v { opacity: .45; }
+.tg-l { font-size: 14px; font-weight: 600; color: var(--muted); text-wrap: balance; line-height: 1.2; }
+.tg-v { display: inline-flex; align-items: baseline; justify-content: center; gap: 4px; font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.04em; line-height: .95; }
+.tg-v b { font-weight: 700; font-size: clamp(60px, 27cqw, 112px); }
+.tg-v small { font-size: clamp(20px, 8cqw, 34px); font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.tg-s { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: clamp(17px, 5.6cqw, 22px); font-weight: 700; color: var(--accent); line-height: 1.15; text-wrap: balance; }
 .brew-recap { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; text-align: center; }
 .brew-now { width: 100%; display: grid; gap: 4px; text-align: center; }
 .brew-now .k { font-size: 13px; font-weight: 500; color: var(--muted); }
 .brew-now .big { font-family: var(--font-display); font-weight: 600; font-size: clamp(22px, 6.2vw, 28px); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .brew-now .small { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
-.brew-next { color: var(--muted); font-size: 15px; text-align: center; min-height: 20px; overflow-wrap: anywhere; }
+.brew-next { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 10px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); text-align: left; overflow-wrap: anywhere; }
+.brew-next:empty { display: none; }
+.nx-k { grid-column: 1; font-size: 13px; font-weight: 500; color: var(--muted); }
+.nx-t { grid-column: 1; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.nx-g { grid-column: 2; grid-row: 1 / span 2; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: clamp(30px, 9.5vw, 40px); font-weight: 700; color: var(--accent); letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }
+.nx-g small { font-size: .5em; margin-left: 2px; color: var(--muted); letter-spacing: 0; }
 .brew-ctrl { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; max-width: 520px; width: 100%; margin: 0 auto; }
 .brew-ctrl .btn { min-height: 60px; font-size: 19px; }
 .brew.flash .ring .prog { animation: pulse .6s var(--ease); }
-@keyframes pulse { 0% { stroke-width: 9; } 40% { stroke-width: 14; } 100% { stroke-width: 9; } }
+@keyframes pulse { 0% { stroke-width: 16; } 40% { stroke-width: 23; } 100% { stroke-width: 16; } }
 .done-mark { width: 76px; height: 76px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
 .done-mark svg { width: 38px; height: 38px; stroke-width: 2.4; }
 .done-txt { text-align: center; display: grid; gap: 4px; }
@@ -611,18 +628,30 @@ ol.pasos-txt { margin: 0; padding-left: 22px; display: flex; flex-direction: col
 .pv-head { fill: var(--accent); stroke: var(--bg); stroke-width: 1.6; }
 .pv-ripple { fill: none; stroke: var(--accent); stroke-width: 2; transform-origin: 50px 50px; }
 .pv-g { transform-origin: 50px 50px; }
-.viz { width: 96px; height: 96px; flex: none; }
+.viz { width: 76px; height: 76px; flex: none; }
 .pv { width: 100%; height: 100%; display: block; }
 .viz.is-preview .pv-path, .viz.is-preview .pv-arrow { opacity: 0.45; }
 .viz.is-done .pv-path { opacity: 0.35; }
-.brew-now.has-viz { grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 16px; text-align: left; }
+.brew-now.has-viz { grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px; text-align: left; }
 .bn-t { display: grid; gap: 4px; min-width: 0; }
 .pat-now { font-size: 13px; font-weight: 500; color: var(--accent); overflow-wrap: anywhere; }
 .pat-now:empty { display: none; }
-.brew-center:has(.has-viz) .dial { width: min(64vw, 36dvh, 280px); }
+.brew-center:has(.has-viz) .dial { width: min(100%, 38dvh, 380px); }
 .p-pat { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; color: var(--muted); }
 .pat-i { width: 22px; height: 22px; flex: none; }
 .pat-i .pv-rim { stroke-width: 6; }
 .pat-i .pv-path { stroke-width: 7; stroke-linecap: round; }
 .pat-i .pv-ring { fill: none; stroke: var(--accent); stroke-width: 6; opacity: 0.5; }
 .pat-i .pv-dot { fill: var(--accent); }
+
+@media (min-width: 760px) and (min-height: 520px) {
+  .brew-center { max-width: 980px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 40px; row-gap: 14px; align-content: center; align-items: center; }
+  .brew-center > .dial { grid-column: 1; grid-row: 1 / span 3; width: min(100%, 58dvh, 480px); justify-self: center; }
+  .brew-center > .brew-clock { grid-column: 2; grid-row: 1; }
+  .brew-center > .brew-now { grid-column: 2; grid-row: 2; align-self: center; }
+  .brew-center > .brew-next { grid-column: 2; grid-row: 3; }
+  .brew-center > .brew-recap { grid-column: 2; }
+  .brew-center:has(.has-viz) .dial { width: min(100%, 58dvh, 480px); }
+  .brew-ctrl { max-width: 980px; margin-top: 12px; }
+  .brew-top { margin-bottom: 8px; }
+}
